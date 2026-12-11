@@ -70,9 +70,10 @@ module SvgConform
 
           id_reference_attributes.each do |attr_name|
             attr_value = element.raw_attributes[attr_name]
-            next unless attr_value&.match?(/^url\(#(.+)\)$/)
+            m = attr_value&.match(/^url\(#(.+)\)$/)
+            next unless m
 
-            ref_id = Regexp.last_match(1)
+            ref_id = m[1]
             state.other_refs << [element, ref_id, attr_name, attr_value]
           end
 
@@ -81,9 +82,10 @@ module SvgConform
           if style_value
             styles = parse_style(style_value)
             styles.each do |property, value|
-              next unless value&.match?(/^url\(#(.+)\)$/)
+              m = value&.match(/^url\(#(.+)\)$/)
+              next unless m
 
-              ref_id = Regexp.last_match(1)
+              ref_id = m[1]
               state.other_refs << [element, ref_id, "style:#{property}", value]
             end
           end

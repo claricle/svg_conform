@@ -62,11 +62,11 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
 
   [false, true].each do |fix|
     context "with fix: #{fix}" do
-      def validate_style(style, fix:)
+      def validate_reference(value, fix:, attribute: "style")
         # Missing viewBox forces DOM validation when fix is enabled.
         svg = <<~SVG
           <svg xmlns="http://www.w3.org/2000/svg">
-            <defs><linearGradient id="present"/></defs><rect style="#{style}"/>
+            <defs><linearGradient id="present"/></defs><rect #{attribute}="#{value}"/>
           </svg>
         SVG
         result = validator.validate(svg, profile: :lucid_fix, fix: fix)
@@ -77,16 +77,25 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
       end
 
       it "reports a missing style reference" do
-        expect(validate_style(" fill : url(#missing) ", fix: fix))
+        expect(validate_reference(" fill : url(#missing) ", fix: fix))
           .to eq(["style property fill references non-existent ID: missing"])
       end
 
       it "accepts a present style reference" do
-        expect(validate_style("fill:url(#present)", fix: fix)).to be_empty
+        expect(validate_reference("fill:url(#present)", fix: fix)).to be_empty
       end
 
       it "ignores malformed style declarations" do
-        expect(validate_style(";;:;fill", fix: fix)).to be_empty
+        expect(validate_reference(";;:;fill", fix: fix)).to be_empty
+      end
+
+      it "reports a missing fill attribute reference" do
+        expect(validate_reference("url(#missing)", attribute: "fill", fix: fix))
+          .to eq(["fill references non-existent ID: missing"])
+      end
+
+      it "accepts a present fill attribute reference" do
+        expect(validate_reference("url(#present)", attribute: "fill", fix: fix)).to be_empty
       end
     end
   end
