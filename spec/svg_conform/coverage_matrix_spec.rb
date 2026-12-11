@@ -1,8 +1,26 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "open3"
+require "rbconfig"
 
 RSpec.describe SvgConform::CoverageMatrix do
+  it "autoloads coverage only when a profile requests its matrix" do
+    script = <<~RUBY
+      require "svg_conform"
+      p SvgConform.autoload?(:CoverageMatrix)
+      p SvgConform::Profile.new.coverage_matrix
+      p SvgConform.autoload?(:CoverageMatrix)
+    RUBY
+    stdout, stderr, status = Open3.capture3(
+      RbConfig.ruby, "-I", File.expand_path("../../lib", __dir__), "-e", script
+    )
+
+    expect(status.success?).to be(true), stderr
+    expected = ['"svg_conform/coverage_matrix"', "{}", "nil"]
+    expect(stdout.lines.map(&:chomp)).to eq(expected)
+  end
+
   describe "#coverage_matrix" do
     Dir.glob(File.join(SvgConform::Profile::PROFILES_DIR, "*.yml")).each do |path|
       it "lists the requirements in order for #{File.basename(path, '.yml')}" do
