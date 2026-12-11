@@ -30,6 +30,29 @@ RSpec.describe SvgConform::Diagnostics::LensCoreAdapter do
   end
 
   describe ".call" do
+    { "viewBox='0 0 10 10'" => true, "" => false }.each do |attributes, valid|
+      it "round-trips a #{valid ? 'valid' : 'invalid'} SVG report without ledger keys" do
+        svg = "<svg xmlns='http://www.w3.org/2000/svg' #{attributes}/>"
+        validation = SvgConform::Validator.new.validate(svg)
+        report = described_class.call(validation)
+        json = LensCore::Renderers::Json.render(report)
+        parsed = LensCore::Parsers::Json.parse(json)
+        document = JSON.parse(json)
+        schema = LensCore::Schema.document
+
+        expect(parsed).to eq(report)
+        expect(LensCore::Renderers::Json.render(parsed)).to eq(json)
+        expect(document).to include(*schema.fetch("required"))
+        expect(document).to include("valid" => valid,
+                                    "schema_version" => schema.dig("properties", "schema_version", "const"))
+        expect(document).not_to have_key("conversion")
+        expect(document.fetch("diagnostics")).to all(
+          include(*schema.dig("$defs", "diagnostic", "required")),
+        )
+        expect(document.fetch("diagnostics")).to all(satisfy { |diagnostic| !diagnostic.key?("disposition") })
+      end
+    end
+
     it "maps all four channels to one schema-valid report in channel order" do
       add_all
       report = described_class.call(result, filename: "f.svg")

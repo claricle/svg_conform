@@ -50,6 +50,33 @@ known), `remediation` (the suggested action when remediable) and `context`
 JSON-safe; symbols become strings, and any other object raises
 `SvgConform::Diagnostics::UnsupportedContextError`.
 
+== Shared findings and loss ledgers
+
+Validation findings and converter loss ledgers use the same LensCore v1 report.
+
+[cols="2,3",options="header"]
+|===
+| SvgConform source | LensCore v1 member
+| LensCore schema version | `schema_version`
+| Gem name and version | `producer.name`, `producer.version`
+| Profile name and specification citation | `profile.id`, `profile.citations`
+| Caller-supplied time | `timestamp`
+| Validation verdict | `valid`
+| Counts derived by LensCore | `summary.errors`, `summary.warnings`, `summary.infos`
+| Ordered issues | `diagnostics`
+| Issue channel, type, ID, and text | Diagnostic `severity`, `kind`, `requirement_id`, and `message`
+| Requirement or issue citation | Diagnostic `citations`
+| Suggested action and supporting data | Diagnostic `remediation` and `context`
+| XML coordinates and path | Diagnostic `location`
+| Input filename, when available | Report extension `file`
+|===
+
+See the https://github.com/claricle/lens_core/blob/c975ec0dfff655d8620b6be7c6901c42ecd13058/docs/diagnostics-v1.adoc#findings-ledgers[LensCore ledger contract]
+for the optional report `conversion` (source and target formats) and diagnostic
+`disposition` (dropped, approximated, substituted, or preserved). SvgConform
+omits both keys because SVG validation supplies no format conversion or
+conversion outcome. SVG remediation with `fix: true` also leaves them absent.
+
 == Citations
 
 `Profile` accepts `specification_uri` and `specification_label`; every
