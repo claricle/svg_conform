@@ -92,6 +92,11 @@ module SvgConform
       requirements&.size || 0
     end
 
+    # Describe the requirements validation runs, in profile order.
+    def coverage_matrix
+      CoverageMatrix.build(requirements)
+    end
+
     # New remediation methods
     def add_remediation(remediation)
       self.remediations ||= []
