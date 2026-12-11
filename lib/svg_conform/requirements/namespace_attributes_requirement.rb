@@ -25,16 +25,6 @@ module SvgConform
         map "exempt_elements", to: :exempt_elements
       end
 
-      def coverage
-        namespaces = namespace_allowlist? ? allowed_namespaces : disallowed_namespaces
-        return super if namespaces.empty?
-
-        super.merge(
-          attribute_patterns: namespaces.map { |namespace| "{#{namespace}}*" },
-          scope: namespace_allowlist? ? "namespace-allowlist" : "namespace-denylist",
-        )
-      end
-
       def check(node, context)
         return unless element?(node)
 
@@ -71,18 +61,6 @@ module SvgConform
 
       private
 
-      def namespace_allowlist?
-        !allowed_namespaces.empty?
-      end
-
-      def invalid_namespace?(namespace_uri)
-        if namespace_allowlist?
-          !allowed_namespaces.include?(namespace_uri)
-        else
-          disallowed_namespaces.include?(namespace_uri)
-        end
-      end
-
       def check_sax_attribute(attr, element, context)
         attr_name = attr.name
 
@@ -95,7 +73,16 @@ module SvgConform
         namespace_uri = find_namespace_uri_sax(element, prefix)
         return unless namespace_uri
 
-        return unless invalid_namespace?(namespace_uri)
+        # Determine if this namespace is invalid based on configuration
+        invalid_namespace = if allowed_namespaces.empty?
+                              # Blacklist mode: disallowed namespaces are forbidden
+                              disallowed_namespaces.include?(namespace_uri)
+                            else
+                              # Whitelist mode: only allowed namespaces are permitted
+                              !allowed_namespaces.include?(namespace_uri)
+                            end
+
+        return unless invalid_namespace
 
         context.add_error(
           requirement_id: id,
@@ -127,7 +114,16 @@ module SvgConform
           namespace_uri = attr.namespace&.uri
           next unless namespace_uri
 
-          next unless invalid_namespace?(namespace_uri)
+          # Determine if this namespace is invalid based on configuration
+          invalid_namespace = if allowed_namespaces.empty?
+                                # Blacklist mode: disallowed namespaces are forbidden
+                                disallowed_namespaces.include?(namespace_uri)
+                              else
+                                # Whitelist mode: only allowed namespaces are permitted
+                                !allowed_namespaces.include?(namespace_uri)
+                              end
+
+          next unless invalid_namespace
 
           # Get the full attribute name with prefix if available
           attr_name = if attr.respond_to?(:namespace) && attr.namespace&.prefix
@@ -173,7 +169,16 @@ module SvgConform
           # Skip if no namespace URI
           return unless namespace_uri && !namespace_uri.empty?
 
-          return unless invalid_namespace?(namespace_uri)
+          # Determine if this namespace is invalid based on configuration
+          invalid_namespace = if allowed_namespaces.empty?
+                                # Blacklist mode: disallowed namespaces are forbidden
+                                disallowed_namespaces.include?(namespace_uri)
+                              else
+                                # Whitelist mode: only allowed namespaces are permitted
+                                !allowed_namespaces.include?(namespace_uri)
+                              end
+
+          return unless invalid_namespace
 
           # Get the full attribute name with prefix if available
           attr_name = if attr.namespace.respond_to?(:prefix) && attr.namespace.prefix
@@ -210,7 +215,16 @@ module SvgConform
 
         return unless namespace_uri
 
-        return unless invalid_namespace?(namespace_uri)
+        # Determine if this namespace is invalid based on configuration
+        invalid_namespace = if allowed_namespaces.empty?
+                              # Blacklist mode: disallowed namespaces are forbidden
+                              disallowed_namespaces.include?(namespace_uri)
+                            else
+                              # Whitelist mode: only allowed namespaces are permitted
+                              !allowed_namespaces.include?(namespace_uri)
+                            end
+
+        return unless invalid_namespace
 
         context.add_error(
           requirement_id: id,
