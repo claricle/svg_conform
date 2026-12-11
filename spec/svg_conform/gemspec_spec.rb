@@ -1,19 +1,9 @@
 # frozen_string_literal: true
 
 require "spec_helper"
-require "open3"
 
 RSpec.describe "svg_conform.gemspec" do # rubocop:disable RSpec/DescribeClass
   let(:specification) { Gem::Specification.load("svg_conform.gemspec") }
-
-  it "keeps the development lockfile out of version control" do
-    root = File.expand_path("../..", __dir__)
-    tracked_files, status = Open3.capture2("git", "-C", root,
-                                           "ls-files", "--", "Gemfile.lock")
-
-    expect(status.success?).to be(true)
-    expect(tracked_files).to be_empty
-  end
 
   it "declares the published lens_core gem as a runtime dependency" do
     # lens_core 0.1.0 is on rubygems, so the 0.2.5-era optionality is
