@@ -70,9 +70,10 @@ module SvgConform
 
           id_reference_attributes.each do |attr_name|
             attr_value = element.raw_attributes[attr_name]
-            next unless attr_value&.match?(/^url\(#(.+)\)$/)
+            m = attr_value&.match(/^url\(#(.+)\)$/)
+            next unless m
 
-            ref_id = Regexp.last_match(1)
+            ref_id = m[1]
             state.other_refs << [element, ref_id, attr_name, attr_value]
           end
 
@@ -81,9 +82,10 @@ module SvgConform
           if style_value
             styles = parse_style(style_value)
             styles.each do |property, value|
-              next unless value&.match?(/^url\(#(.+)\)$/)
+              m = value&.match(/^url\(#(.+)\)$/)
+              next unless m
 
-              ref_id = Regexp.last_match(1)
+              ref_id = m[1]
               state.other_refs << [element, ref_id, "style:#{property}", value]
             end
           end
@@ -219,6 +221,19 @@ module SvgConform
 
         # Check style attribute for ID references
         check_style_id_references(node, context, existing_ids)
+      end
+
+      def parse_style(style_string)
+        return {} if style_string.nil? || !style_string.valid_encoding?
+
+        style_string.split(";").each_with_object({}) do |declaration, properties|
+          property, value = declaration.split(":", 2).map(&:strip)
+          next if property.nil? || property.empty? || value.nil? || value.empty?
+
+          properties[property] = value
+        end
+      rescue Encoding::CompatibilityError
+        {}
       end
 
       def check_style_id_references(node, context, existing_ids)

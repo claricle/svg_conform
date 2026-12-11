@@ -19,7 +19,12 @@ module SvgConform
     end
 
     def initialize(content_or_path)
-      if File.exist?(content_or_path.to_s)
+      candidate = content_or_path.to_s
+      if candidate.b.include?("\0")
+        raise ParseError, "SVG input contains a NUL byte"
+      end
+
+      if File.exist?(candidate)
         @file_path = content_or_path
         @content = File.read(@file_path)
       else
@@ -250,6 +255,10 @@ module SvgConform
     private
 
     def parse_document
+      if @content.is_a?(String) && !@content.valid_encoding?
+        raise ParseError, "SVG input has invalid #{@content.encoding} encoding"
+      end
+
       begin
         # Create a Moxml context and parse the document. The adapter
         # is leptris (the stack engine); re-verify the attribute-
