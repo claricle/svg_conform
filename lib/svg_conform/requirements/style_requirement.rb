@@ -29,6 +29,15 @@ module SvgConform
         map "property_types", to: :property_types
       end
 
+      def coverage
+        scope, properties = style_property_list
+        super.merge(
+          attributes: ["style"],
+          attribute_patterns: properties.map { |property| "style:#{property}" },
+          scope: scope,
+        )
+      end
+
       def check(node, context)
         return unless element?(node)
 
@@ -130,23 +139,20 @@ module SvgConform
         end
       end
 
+      def style_property_list
+        allowed = Array(allowed_properties)
+        return ["style-allowlist", allowed] unless allowed.empty?
+
+        disallowed = Array(disallowed_properties)
+        return ["style-denylist", disallowed] unless disallowed.empty?
+
+        ["document", []]
+      end
+
       def property_invalid?(property)
-        # If allowed_properties is specified (whitelist approach), use that
-        if allowed_properties && !allowed_properties.empty?
-          allowed_props = allowed_properties
-          allowed_props = [allowed_props] if allowed_props.is_a?(String)
-          return !allowed_props.include?(property)
-        end
-
-        # Otherwise, use disallowed_properties (blacklist approach)
-        if disallowed_properties && !disallowed_properties.empty?
-          disallowed_props = disallowed_properties
-          disallowed_props = [disallowed_props] if disallowed_props.is_a?(String)
-          return disallowed_props.include?(property)
-        end
-
-        # If neither is specified, allow all properties
-        false
+        scope, properties = style_property_list
+        included = properties.include?(property)
+        scope == "style-allowlist" ? !included : included
       end
 
       def property_value_invalid?(property, value)

@@ -3,6 +3,7 @@
 require "lutaml/model"
 require_relative "requirements"
 require_relative "remediations"
+require_relative "coverage_matrix"
 
 module SvgConform
   # Base class for SVG validation profiles using lutaml-model serialization
@@ -90,6 +91,11 @@ module SvgConform
 
     def requirement_count
       requirements&.size || 0
+    end
+
+    # Describe the requirements validation runs, in profile order.
+    def coverage_matrix
+      CoverageMatrix.build(requirements)
     end
 
     # New remediation methods

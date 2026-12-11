@@ -109,6 +109,11 @@ module SvgConform
         map "type", to: :type
       end
 
+      # Names explicitly covered by this requirement's configuration.
+      def coverage
+        { elements: [], attributes: [], attribute_patterns: [], scope: "document" }
+      end
+
       # Main validation method - must be implemented by subclasses
       def check(node, context)
         raise NotImplementedError, "Subclasses must implement #check"
