@@ -60,6 +60,14 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
     end
   end
 
+  it "raises a parse error for a NUL byte in the fix: true DOM path" do
+    svg = %(<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">) \
+          "<text>a\0b</text></svg>"
+
+    expect { validator.validate(svg, profile: :base, fix: true) }
+      .to raise_error(SvgConform::ParseError, /NUL byte/)
+  end
+
   [false, true].each do |fix|
     context "with fix: #{fix}" do
       def validate_reference(value, fix:, attribute: "style")

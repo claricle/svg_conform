@@ -19,7 +19,12 @@ module SvgConform
     end
 
     def initialize(content_or_path)
-      if File.exist?(content_or_path.to_s)
+      candidate = content_or_path.to_s
+      if candidate.b.include?("\0")
+        raise ParseError, "SVG input contains a NUL byte"
+      end
+
+      if File.exist?(candidate)
         @file_path = content_or_path
         @content = File.read(@file_path)
       else
