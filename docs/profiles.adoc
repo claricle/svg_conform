@@ -690,3 +690,756 @@ Profiles are validated when loaded to ensure:
 * **Test with real content**: Use actual SVG files from target use cases
 * **Monitor performance**: Profile complexity affects validation speed
 * **Document updates**: Maintain clear change logs for profile modifications
+
+== SVG 2 feature deltas
+
+The inventory follows Appendix K.2 of the SVG 2 Candidate Recommendation of 6 October 2026.
+It includes historical additions and reversals when Appendix K records both.
+The corresponding data and validation samples are in `data/svg_2/feature_deltas.yml`.
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#substantial[Changes from SVG 1.1]
+
+The shipped profiles are `base`, `lucid_fix`, `metanorma-sample`, `no_external_css`, `svg_1_1_full_static`, `svg_1_2_rfc`, `svg_1_2_rfc_with_rdf` and `svg_2_secure_static`.
+
+For each markup change, named requirements report the tested markup as disallowed under their own profile, unless the entry describes a narrower check.
+These rejections provide neither SVG 2 validation nor conversion.
+Other profiles have no coverage demonstrated for that change.
+The samples distinguish the forms actually checked, such as a presentation attribute versus an inline CSS declaration.
+
+DOM API and rendering items are out of scope for every shipped profile.
+SvgConform validates static markup with SAX and does not run scripts, a browser DOM or a renderer.
+The rendering category also records changes to processing rules and to how the specification organizes those rules.
+
+=== K.2.1. Across the whole document
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#whole[Source in Appendix K]
+
+* SVG 2 drops its document DTD. No shipped profile has demonstrated coverage for this change.
+* Interface definitions use Web IDL. This DOM API item is out of scope.
+* List interfaces expose length and indexed access. This DOM API item is out of scope.
+* Angle syntax comes from CSS Values. No shipped profile has demonstrated coverage for this change.
+* Coordinates are expressed as lengths. No shipped profile has demonstrated coverage for this change.
+* Script becomes a valid child throughout the SVG vocabulary.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.processing`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* Image and script gain the crossorigin attribute.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* List insertion and replacement copy already-owned items. This DOM API item is out of scope.
+* Web IDL mixins replace NoInterfaceObject. This DOM API item is out of scope.
+* References point to the HTML Living Standard. This rendering or specification item is out of scope.
+
+=== K.2.2. Concepts chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#concepts[Source in Appendix K]
+
+* The Concepts chapter is removed. This rendering or specification item is out of scope.
+
+=== K.2.3. Conformance Criteria chapter (Appendix in SVG 1.1)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#conform[Source in Appendix K]
+
+* Resource documents do not run animations. This rendering or specification item is out of scope.
+* Conformance becomes a chapter. This rendering or specification item is out of scope.
+* SVG Integration processing modes move into the specification. This rendering or specification item is out of scope.
+* Cross-reference types prescribe processing modes. This rendering or specification item is out of scope.
+* Conformance classes are reorganized. This rendering or specification item is out of scope.
+* SVG viewer and SVG user agent refer to the same role. This rendering or specification item is out of scope.
+* High-precision graphics guidance moves to Implementation Notes. This rendering or specification item is out of scope.
+* The conformance chapter cites ICC and CSS Color 4. This rendering or specification item is out of scope.
+
+=== K.2.4. Rendering Model chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#rendering[Source in Appendix K]
+
+* The rendering model uses the Compositing and Blending specification. This rendering or specification item is out of scope.
+* The specification distinguishes rendered and renderable elements. This rendering or specification item is out of scope.
+* Display and visibility move into the rendering chapter. This rendering or specification item is out of scope.
+* The rendering chapter initially took over z-index examples. This rendering or specification item is out of scope.
+* The rendering text drops its knockout reference. This rendering or specification item is out of scope.
+* The rendering model reworks element and group descriptions. This rendering or specification item is out of scope.
+* Rules for paint servers are described collectively. This rendering or specification item is out of scope.
+* The resolution of issue 6 records no rendering change. This rendering or specification item is out of scope.
+* Clipping, masking and compositing move into the rendering chapter. This rendering or specification item is out of scope.
+* Parent compositing depends on the referencing mode. This rendering or specification item is out of scope.
+* The user agent stylesheet stops forcing hidden overflow on SVG roots and foreignObject. This rendering or specification item is out of scope.
+* Auto overflow can clip content and show scrollbars. This rendering or specification item is out of scope.
+* Scroll overflow can show scrollbars on svg. This rendering or specification item is out of scope.
+* SVG 2 drops its initial clipping path definition. This rendering or specification item is out of scope.
+* Rendering accounts for use shadow trees. This rendering or specification item is out of scope.
+* SVG 2 defers z-index support.
+  `metanorma-sample` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `allowed_elements` and `style`.
+* ForeignObject and its contents can be hit targets. This rendering or specification item is out of scope.
+* Visibility does not operate directly on use. This rendering or specification item is out of scope.
+
+=== K.2.5. Basic Data Types and Interfaces chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#types[Source in Appendix K]
+
+* SVGMatrix, SVGRect and SVGPoint retain independent interfaces. This DOM API item is out of scope.
+* SVGElement takes over SVGStylable and SVGLangSpace members. This DOM API item is out of scope.
+* SVGGraphicsElement takes over SVGLocatable and SVGTransformable roles. This DOM API item is out of scope.
+* SVGGraphicsElement is introduced. This DOM API item is out of scope.
+* SVGGeometryElement exposes shape hit-testing methods. This DOM API item is out of scope.
+* The SVGExternalResourcesRequired interface is removed. This DOM API item is out of scope.
+* SVGGraphicsElement initially gained a stroke bounding box method. This DOM API item is out of scope.
+* SVGElement permits null for viewportElement and ownerSVGElement. This DOM API item is out of scope.
+* SVGElement loses getPresentationAttribute and SVG drops two color interfaces. This DOM API item is out of scope.
+* SVGElement gains focus, blur and tabIndex. This DOM API item is out of scope.
+* Document exposes activeElement. This DOM API item is out of scope.
+* SVGElement adopts the HTML GlobalEventHandlers interface. This DOM API item is out of scope.
+* A getBBox options dictionary replaces getStrokeBBox. This DOM API item is out of scope.
+* Numeric SVG datatypes allow surrounding whitespace. No shipped profile has demonstrated coverage for this change.
+* SVG datatype whitespace includes form feed. No shipped profile has demonstrated coverage for this change.
+* CSS Values and Units supplies basic datatype definitions. No shipped profile has demonstrated coverage for this change.
+* CSS Color supplies the color keyword list. No shipped profile has demonstrated coverage for this change.
+* Selected list attributes allow a trailing comma separator. No shipped profile has demonstrated coverage for this change.
+* SVGElement no longer exposes xmlbase, xmllang or xmlspace. This DOM API item is out of scope.
+* The SVGViewSpec interface is removed. This DOM API item is out of scope.
+* CSSOM supplies the style member. This DOM API item is out of scope.
+* SVGGraphicsElement no longer has getTransformToElement. This DOM API item is out of scope.
+* The outermost getCTM includes explicitly defined transformations. This DOM API item is out of scope.
+* Attribute reflection specifies when objects remain live. This DOM API item is out of scope.
+* The animVal members alias baseVal. This DOM API item is out of scope.
+* SVGElement exposes dataset. This DOM API item is out of scope.
+* SVGGeometryElement takes over pathLength and path measurement methods. This DOM API item is out of scope.
+* Path syntax retains its own definitions for whitespace and comma separators. No shipped profile has demonstrated coverage for this change.
+* SVGUnitTypes drops NoInterfaceObject. This DOM API item is out of scope.
+* SVGElement supplies its own className member. This DOM API item is out of scope.
+* The fill and stroke hit tests use DOMPointInit and defined algorithms. This DOM API item is out of scope.
+* The HTMLOrSVGOrMathMLElement mixin supplies dataset, tabIndex, focus and blur. This DOM API item is out of scope.
+* SVGElement adopts DocumentAndElementEventHandlers. This DOM API item is out of scope.
+* DOM appendix material moves to the datatype chapter. This DOM API item is out of scope.
+* Geometry query behavior is clarified for non-rendered elements. This DOM API item is out of scope.
+* SVG removes text-decoration-fill and text-decoration-stroke.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Invalid integers assigned to enumerated DOM properties raise TypeError. This DOM API item is out of scope.
+* SVG removes zoomAndPan.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* GetBBox returns zero when values are invalid. This DOM API item is out of scope.
+* Reflecting an absent or invalid list with an initial value of none produces an empty list. This DOM API item is out of scope.
+
+=== K.2.6. Document Structure chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#structure[Source in Appendix K]
+
+* Intersection and enclosure list queries accept a null reference element. This DOM API item is out of scope.
+* The suspend and resume redraw methods are deprecated. This DOM API item is out of scope.
+* SVG removes externalResourcesRequired.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* Image dimensions can use auto.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* Use can refer to another document as a whole.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.external_reference`.
+* Desc and title support lang.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* SVG documents can carry WAI-ARIA attributes.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Root CSS transforms leave currentScale and currentTranslate alone. This DOM API item is out of scope.
+* The rootElement member is deprecated. This DOM API item is out of scope.
+* Root SVG event handlers can receive Window events. This rendering or specification item is out of scope.
+* Image moves into the embedded content chapter. This rendering or specification item is out of scope.
+* The use instance interfaces and associated members are removed. This DOM API item is out of scope.
+* Events in use instances follow shadow DOM dispatch. This DOM API item is out of scope.
+* Switch does not control script processing. This rendering or specification item is out of scope.
+* Root width and height become presentation attributes and default to auto. No shipped profile has demonstrated coverage for this change.
+* SVG removes baseProfile and version.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.version`.
+* ForceRedraw is deprecated and has no effect. This DOM API item is out of scope.
+* DeselectAll is deprecated and defined through the Selection API. This DOM API item is out of scope.
+* Switch does not control stylesheet processing. This rendering or specification item is out of scope.
+* Intersection and enclosure queries exclude shadow tree elements. This DOM API item is out of scope.
+* SVG removes requiredFeatures. No shipped profile has demonstrated coverage for this change.
+* SVGSVGElement loses currentView and useCurrentView. This DOM API item is out of scope.
+* SVGUnknownElement was introduced for unknown SVG tags. This DOM API item is out of scope.
+* SVGUnknownElement was later dropped. This DOM API item is out of scope.
+* SVG adds unprefixed lang.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* SVGSVGElement loses viewport. This DOM API item is out of scope.
+* SVG removes xml:base. No shipped profile has demonstrated coverage for this change.
+* Discard moves to SVG Animations.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` reject the `discard` element through `allowed_elements`.
+  `svg_1_1_full_static` rejects it through `svg11.document.grammar`.
+  `svg_2_secure_static` rejects it as animation through `svg2.secure_static.processing`, which emits `svg2.secure_static.animation`.
+* SVG elements support custom data-* attributes.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Desc and title follow accessibility mappings. This rendering or specification item is out of scope.
+* The specification stops recommending a structure for SVG metadata. No shipped profile has demonstrated coverage for this change.
+* Document no longer requires the SVGDocument property. This DOM API item is out of scope.
+* Switch language selection follows SMIL reordering. This rendering or specification item is out of scope.
+* Tspan and textPath participate in graphics effects. This rendering or specification item is out of scope.
+* Roles follow SVG Accessibility API Mappings. This rendering or specification item is out of scope.
+* The guidance on placing reusable content in defs is relaxed. No shipped profile has demonstrated coverage for this change.
+* User agent styles control display for defs, title, desc, metadata and symbol. This rendering or specification item is out of scope.
+* Symbol gains x, y, width and height presentation attributes.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Symbol reference points have compatibility defaults and support marker keywords.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Use creates an instance tree under shadow DOM rules. This DOM API item is out of scope.
+* Use exposes x, y, width and height as presentation attributes.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* Negative use dimensions are parse errors and zero affects cloned SVG sizing. No shipped profile has demonstrated coverage for this change.
+* Use can reference any valid SVG container child. No shipped profile has demonstrated coverage for this change.
+* SVGUseElementShadowRoot extends ShadowRoot. This DOM API item is out of scope.
+* Use instance terminology follows the DOM standard. This DOM API item is out of scope.
+* Conditional processing failure does not suppress creation of a use shadow tree. This DOM API item is out of scope.
+* Shadow instances appear as read-only Element nodes. This DOM API item is out of scope.
+* Former SVGElementInstance members moved to an SVGElement mixin that was later removed. This DOM API item is out of scope.
+* Cloned URLs resolve relative to their source. This rendering or specification item is out of scope.
+* A cross-reference change replaces the instance tree. This DOM API item is out of scope.
+* Circular use references suppress the instance that closes the cycle. This rendering or specification item is out of scope.
+* Use offsets act as transformations for userSpaceOnUse effects. This rendering or specification item is out of scope.
+* Use sizing follows geometry properties and auto for svg and symbol. This rendering or specification item is out of scope.
+* Other reused graphics use the coordinate space of use. This rendering or specification item is out of scope.
+* Stylesheets are cloned and scoped to each use shadow tree. This rendering or specification item is out of scope.
+* Shadow scoping can change styles relative to SVG 1.1. This rendering or specification item is out of scope.
+* An example clarifies inherited visibility. This rendering or specification item is out of scope.
+* Cloned multimedia remains synchronized with the original. This rendering or specification item is out of scope.
+* A use shadow tree uses the host animation timeline. This rendering or specification item is out of scope.
+* ShadowAnimation describes cloned Web Animations API effects. This DOM API item is out of scope.
+* Web Animations API effects cannot directly target shadow instances. This DOM API item is out of scope.
+* SMIL animations affecting cloned content also propagate to its use shadow tree. This rendering or specification item is out of scope.
+* Animation references and event triggers distinguish IDs in separate trees. This rendering or specification item is out of scope.
+* Use shadow events follow DOM retargeting. This DOM API item is out of scope.
+* Script listeners and event attributes both propagate to instances. This DOM API item is out of scope.
+* Event listeners cannot be attached directly to use shadow nodes. This DOM API item is out of scope.
+* Use and symbol acquire a graphics-object accessibility role. This rendering or specification item is out of scope.
+* SVGSymbolElement inherits from SVGGraphicsElement. This DOM API item is out of scope.
+* Anchor accessibility roles depend on link validity. This rendering or specification item is out of scope.
+* ARIA states and properties can be animated. This rendering or specification item is out of scope.
+* SVG aligns its ID value rules with HTML while preserving XML constraints. No shipped profile has demonstrated coverage for this change.
+* Foreign namespace guidance moves into the structure chapter. This rendering or specification item is out of scope.
+* The SVGUseElementShadowRoot definition uses the corrected interface name. This DOM API item is out of scope.
+* System language matching ignores case per BCP 47. This rendering or specification item is out of scope.
+* SVG supports unprefixed autofocus.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* The structure chapter removes zoomAndPan.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVGUseElement no longer exposes instanceRoot or animatedInstanceRoot. This DOM API item is out of scope.
+
+=== K.2.7. Styling chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#styling[Source in Appendix K]
+
+* SVG removes contentStyleType.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVGStyleElement implements LinkStyle. This DOM API item is out of scope.
+* Inner SVG roots and foreignObject no longer default to hidden overflow. This rendering or specification item is out of scope.
+* An earlier user agent stylesheet hid hatch overflow. This rendering or specification item is out of scope.
+* Transform-origin defaults to the origin except for root SVG viewports in the specified contexts. This rendering or specification item is out of scope.
+* The styling chapter is condensed. This rendering or specification item is out of scope.
+* HTML link elements must load stylesheets. This rendering or specification item is out of scope.
+* SVG specifies which CSS properties have presentation attributes and where. No shipped profile has demonstrated coverage for this change.
+* SVG identifies CSS properties that user agents must implement. This rendering or specification item is out of scope.
+* User agent styles map deprecated xml:space to white-space. This rendering or specification item is out of scope.
+* SVG text supports font-face rules and the first-letter and first-line pseudo-elements.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* Inline SVG and HTML share document stylesheets. This rendering or specification item is out of scope.
+* Every SVG namespaced element can have presentation attributes.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* User agent styles govern display of style elements. This rendering or specification item is out of scope.
+* User agent rules use important to control never-rendered content. This rendering or specification item is out of scope.
+* Interactive user agents style focus and selection. This rendering or specification item is out of scope.
+* The presentation attribute table adjusts geometry, fill and d applicability. No shipped profile has demonstrated coverage for this change.
+* SVG drops the requirement to support CSS clip. No shipped profile has demonstrated coverage for this change.
+* Transform, patternTransform and gradientTransform map to the transform property on specified elements.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* User agent styles use a pointer over links. This rendering or specification item is out of scope.
+* SVG 2 drops two display declarations from its mandatory user agent rules. This rendering or specification item is out of scope.
+
+=== K.2.8. Geometry Properties chapter (SVG 2 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#geometry[Source in Appendix K]
+
+* Geometry x and y do not apply to pattern or filter. No shipped profile has demonstrated coverage for this change.
+* Auto dimensions generally compute to zero on applicable SVG elements. This rendering or specification item is out of scope.
+* Auto sizes the SVG viewport to 100 percent and lets images size automatically. This rendering or specification item is out of scope.
+* Width and height are not sizing properties on mask. No shipped profile has demonstrated coverage for this change.
+* CSS minimum and maximum dimensions constrain geometry sizing. This rendering or specification item is out of scope.
+
+=== K.2.9. Coordinate Systems, Transformations and Units chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#coords[Source in Appendix K]
+
+* SVGMatrix skew methods reject invalid arguments. This DOM API item is out of scope.
+* SVG specifies how to compute an element bounding box. This rendering or specification item is out of scope.
+* An unpositioned bounding box starts at the origin. This rendering or specification item is out of scope.
+* PreserveAspectRatio drops defer. No shipped profile has demonstrated coverage for this change.
+* Each SVG viewport participates in current viewport terminology. This rendering or specification item is out of scope.
+* Vector-effect adds non-scaling-size, non-rotation and fixed-position.
+  `svg_1_1_full_static` rejects the `vector-effect` attribute on the sample rectangles through `svg11.document.grammar`.
+  `svg_1_2_rfc` rejects these three values in inline CSS through `style`.
+* The coordinate system layout rules are mandatory. This rendering or specification item is out of scope.
+* Vector-effect is inert in a 3D rendering context. This rendering or specification item is out of scope.
+* CSS default sizing governs SVG sizes in CSS contexts. This rendering or specification item is out of scope.
+* Percentages resolve against specified viewBox dimensions. This rendering or specification item is out of scope.
+* Unimplemented vector-effect values are marked at risk.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* Vector-effect drops the screen and viewport keywords.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* The clipped option adjusts bounding boxes using overflow and clipping. This DOM API item is out of scope.
+* Matrix methods use DOMMatrix2DInit arguments. This DOM API item is out of scope.
+* SVGPreserveAspectRatio setters reject zero and unknown enum values. This DOM API item is out of scope.
+
+=== K.2.10. Paths chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#paths[Source in Appendix K]
+
+* Shapes with empty or unusable path data do not render. This rendering or specification item is out of scope.
+* SVGPathElement loses path segment and animated path data interfaces. This DOM API item is out of scope.
+* Path data is available as the d property.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* SVGGeometryElement inherits path measurement methods from SVGPathElement. This DOM API item is out of scope.
+* Zero is valid for pathLength. No shipped profile has demonstrated coverage for this change.
+* Zero pathLength leaves percentage distances unchanged. This rendering or specification item is out of scope.
+* Arc implementation guidance is reorganized. This rendering or specification item is out of scope.
+* PathLength maps to the path-length CSS property.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* Path-length takes a length value instead of a number.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* SVG 2 drops the proposed segment-completing close operation. No shipped profile has demonstrated coverage for this change.
+* Rectangles, circles and ellipses use ordinary closepath in their equivalent paths. This rendering or specification item is out of scope.
+
+=== K.2.11. Basic Shapes chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#shapes[Source in Appendix K]
+
+* Animated points alias points. This DOM API item is out of scope.
+* All basic shapes support pathLength.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Ellipse radii support auto. No shipped profile has demonstrated coverage for this change.
+
+=== K.2.12. Text chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#text[Source in Appendix K]
+
+* SVG requires WOFF font support. This rendering or specification item is out of scope.
+* SVG adopts CSS3 text-decoration syntax.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* The text and textPath summaries list additional applicable attributes. No shipped profile has demonstrated coverage for this change.
+* Text supports the inline-size presentation attribute.
+  `metanorma-sample` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `allowed_elements` and `style`.
+* SVG defines how text overflow is processed. This rendering or specification item is out of scope.
+* SVG defers shape-inside and shape-subtract.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* SVG adds white-space and deprecates xml:space.
+  `metanorma-sample` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `allowed_elements` and `style`.
+* SVG removes kerning.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* TextPath accepts inline path data in its path attribute.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* TextPath can reference basic shapes.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* TextPath adds side to choose the side of a path.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Text on a closed path can run for one loop. This rendering or specification item is out of scope.
+* SVG removes tref.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVG removes altGlyph, altGlyphDef, altGlyphItem and glyphRef.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SelectSubString is deprecated and uses the Selection API. This DOM API item is out of scope.
+* GetComputedTextLength excludes dx and dy. This DOM API item is out of scope.
+* Width and height discussion moves to Geometry Properties. This rendering or specification item is out of scope.
+* Interactive agents support selection styles. This rendering or specification item is out of scope.
+* Hidden text is excluded from character positioning and counts. This rendering or specification item is out of scope.
+* Unknown elements inside text behave like unpositioned spans. This rendering or specification item is out of scope.
+* Transformed path offsets use the text coordinate system. This rendering or specification item is out of scope.
+* GetCharNumAtPosition takes DOMPointInit. This DOM API item is out of scope.
+* Inline-size no longer accepts the number value.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* StartOffset can use pathLength from basic shapes. This rendering or specification item is out of scope.
+* SVG clarifies the default textLength and the resulting reflected value. This rendering or specification item is out of scope.
+* Text positioning counts Unicode code points as in SVG 1.1. This rendering or specification item is out of scope.
+* Text defaults x and y to empty lists while retaining its initial rendering position. This rendering or specification item is out of scope.
+
+=== K.2.13. Embedded Content chapter (SVG 2 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#embedded[Source in Appendix K]
+
+* SVG drops the multimedia section and SVG audio, video, iframe and canvas elements.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Earlier drafts added SVG equivalents for several HTML embedding elements.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Embedded elements use the HTML namespace instead of SVG copies.
+  `base` reports disallowed markup in the samples through `namespace`.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `namespace_validation`.
+* An image reference to SVG honors clipping and overflow. This rendering or specification item is out of scope.
+* Image width and height accept auto for intrinsic sizing.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* Embedded HTML can use SVG geometry properties for positioning.
+  `base` reports disallowed markup in the samples through `namespace`.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVG describes object-fit and object-position for embedded HTML. This rendering or specification item is out of scope.
+* Foreign namespace and private data material moves to the structure chapter. This rendering or specification item is out of scope.
+* The embedded content chapter cites Resource Hints. This rendering or specification item is out of scope.
+* SVG defines common embedded layout and object sizing. This rendering or specification item is out of scope.
+
+=== K.2.14. Painting chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#painting[Source in Appendix K]
+
+* SVG specifies algorithms for constructing strokes. This rendering or specification item is out of scope.
+* SVG introduces paint-order.
+  `metanorma-sample` and `svg_1_2_rfc_with_rdf` reject the presentation attribute on the sample rectangle through `allowed_elements`.
+  `svg_1_1_full_static` rejects the attribute through `svg11.document.grammar`.
+  `svg_1_2_rfc` rejects the attribute through `allowed_elements` and the inline CSS property through `style`.
+* Filter Effects defines color-interpolation-filters. No shipped profile has demonstrated coverage for this change.
+* Paint values include context-fill and context-stroke.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `color_restrictions`.
+* An earlier draft allowed child-based paint and marker references.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `color_restrictions`.
+* SVG 2 defines the non-scaling behavior of vector-effect.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  In `svg_1_2_rfc`, `style` checks the tested values. The inline style check accepts non-scaling-stroke and rejects an invalid value.
+* An earlier draft introduced arcs for stroke-linejoin.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Marker orient accepts auto-start-reverse.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVG drops the SVGPaint interface. This DOM API item is out of scope.
+* An earlier draft introduced z-index and later dropped it.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Separate modules take over selected marker and stroke features. This rendering or specification item is out of scope.
+* SVG drops child-selector paint values. No shipped profile has demonstrated coverage for this change.
+* SVG drops buffered-rendering and discusses will-change.
+  `svg_1_2_rfc` reports disallowed markup in the samples through `style`.
+* An earlier draft added numeric child paint references.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `color_restrictions`.
+* Linecaps apply to zero-length subpaths. This rendering or specification item is out of scope.
+* Markers can render on all basic shapes. This rendering or specification item is out of scope.
+* Context paint resolves through use shadow content. This rendering or specification item is out of scope.
+* User agent styles control marker display. This rendering or specification item is out of scope.
+* SVG withdraws support for multiple paints in fill and stroke.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `color_restrictions`.
+* SVG drops the markable elements category. This rendering or specification item is out of scope.
+* SVG defers child paint references and their numeric form.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `color_restrictions`.
+* Stroke-miterlimit accepts nonnegative numbers. No shipped profile has demonstrated coverage for this change.
+* SVG removes color-rendering. No shipped profile has demonstrated coverage for this change.
+* Stroke-linejoin drops miter-clip and arcs.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+
+=== K.2.15. Color chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#color[Source in Appendix K]
+
+* CSS Color replaces the SVG Color chapter. No shipped profile has demonstrated coverage for this change.
+
+=== K.2.16. Paint Servers chapter (called Gradients and Patterns in SVG 1.1)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#pservers[Source in Appendix K]
+
+* An earlier draft added solidcolor, solid-color and solid-opacity.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Radial gradients gain a focal radius through fr.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* An earlier draft introduced mesh gradients and their elements.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* An earlier draft introduced hatch and hatchpath.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Draft mesh and hatch transforms were renamed to transform.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* User agent styles control paint server display. This rendering or specification item is out of scope.
+* Paint servers share cross-reference and template content rules. This rendering or specification item is out of scope.
+* SVG distinguishes selected regular attributes from presentation attributes. No shipped profile has demonstrated coverage for this change.
+* SVGGradientElement and SVGPatternElement drop SVGUnitTypes. This DOM API item is out of scope.
+* SVG defers hatches.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* SVG defers mesh gradients.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* SVG removes solidcolor and its associated paint properties.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+
+=== K.2.17. Clipping, Masking and Compositing chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#masking[Source in Appendix K]
+
+* SVG adopts the CSS Masking specification by reference. This rendering or specification item is out of scope.
+* CSS Masking takes over the clipping and masking vocabulary. No shipped profile has demonstrated coverage for this change.
+* SVG retains an overview of clipping and masking. This rendering or specification item is out of scope.
+* SVG requires simple alpha compositing. This rendering or specification item is out of scope.
+* Inline SVG roots honor overflow. This rendering or specification item is out of scope.
+* Clipping, masking and compositing move into the rendering model. This rendering or specification item is out of scope.
+
+=== K.2.18. Filter Effects chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#filters[Source in Appendix K]
+
+* Filter Effects replaces the SVG filter chapter. This rendering or specification item is out of scope.
+
+=== K.2.19. Scripting and Interactivity chapter (separate chapters in SVG 1.1)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#interact[Source in Appendix K]
+
+* SVG adds tabindex.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* The draft cursor element takes a plain URL in href.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* Pointer-events adds bounding-box.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Standard load, abort, error and unload events replace SVG-prefixed events. This DOM API item is out of scope.
+* Load events are required for external elements and the outermost SVG. This rendering or specification item is out of scope.
+* Standard resize and scroll events replace their SVG counterparts. This DOM API item is out of scope.
+* SVG drops DOMActivate. This DOM API item is out of scope.
+* Focusin and focusout replace their DOM-prefixed predecessors and blur is added. This DOM API item is out of scope.
+* SVG supports keyboard events. This DOM API item is out of scope.
+* SVG drops mutation events. This DOM API item is out of scope.
+* SVG removes SVGZoomEvent. This DOM API item is out of scope.
+* Shadow contents can be focused and interacted with. This rendering or specification item is out of scope.
+* The user agent stylesheet governs script display. This rendering or specification item is out of scope.
+* An earlier draft deprecated the cursor element and revised cursor.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.processing`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* SVG drops the cursor element and delegates the CSS cursor property.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.processing`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* Events material moves from the DOM appendix. This DOM API item is out of scope.
+* Pointer-events accepts auto.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Raster hit testing no longer requires inspecting individual transparent pixels. This rendering or specification item is out of scope.
+* Interactivity removes zoomAndPan.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* SVG removes onfocusin and onfocusout.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.processing`.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+
+=== K.2.20. Linking chapter
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#linking[Source in Appendix K]
+
+* View can contain animation elements.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.processing`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+* Links can target media fragments in SVG resources.
+  `metanorma-sample` and `svg_1_2_rfc` report disallowed markup in the samples through `link_validation`.
+* SVG removes five legacy XLink metadata and behavior attributes. No shipped profile has demonstrated coverage for this change.
+* SVG prefers unprefixed href and deprecates xlink:href.
+  `metanorma-sample` and `svg_1_2_rfc` report the missing fragment target through `link_validation`.
+  `svg_1_1_full_static` rejects the unprefixed attribute on the sample links through `svg11.document.grammar`.
+  `svg_2_secure_static` permits the same-document fragment and rejects the external URL through `svg2.secure_static.external_reference`.
+* A title child replaces deprecated xlink:title. No shipped profile has demonstrated coverage for this change.
+* SVG view fragments allow spaces.
+  `metanorma-sample` and `svg_1_2_rfc` report disallowed markup in the samples through `link_validation`.
+* SVG defines interpretation of pixel and percent spatial fragments. This rendering or specification item is out of scope.
+* A link to view no longer implicitly reframes the nearest SVG ancestor. This rendering or specification item is out of scope.
+* Omitted view fragment parameters preserve corresponding values. This rendering or specification item is out of scope.
+* SVG removes viewTarget from view markup and fragment syntax.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* Fragment-only URLs refer to the same document. This rendering or specification item is out of scope.
+* Anchor gains attributes shared with HTML.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* SVG specifies URL resolution and external file processing. This rendering or specification item is out of scope.
+* Anchor markup and interface align with HTML with legacy exceptions for href and target.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Anchor adds ping and referrerpolicy with reflected members.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+* Anchor gains the text IDL property. This DOM API item is out of scope.
+* SVG specifies what a nonempty download value does. This rendering or specification item is out of scope.
+* Other anchor attributes use string reflection without SVG animation. This DOM API item is out of scope.
+* Anchor uses a mixin that avoids duplicate IDL definitions. This DOM API item is out of scope.
+
+=== K.2.21. Scripting chapter (in SVG 1.1)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#script[Source in Appendix K]
+
+* SVG removes contentScriptType.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+* AnimationEvents drops onload. This DOM API item is out of scope.
+* The Scripting chapter merges into Interactivity. This rendering or specification item is out of scope.
+
+=== K.2.22. Animation chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#animate[Source in Appendix K]
+
+* The animation chapter moves to SVG Animations. This rendering or specification item is out of scope.
+* Informative animation material moves to an appendix. This rendering or specification item is out of scope.
+
+=== K.2.23. Fonts chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#fonts[Source in Appendix K]
+
+* SVG adds a WOFF requirement. This rendering or specification item is out of scope.
+* SVG removes its embedded font elements and associated interfaces.
+  `metanorma-sample`, `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+
+=== K.2.24. Metadata chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#metadata[Source in Appendix K]
+
+* Metadata moves into the structure chapter. This rendering or specification item is out of scope.
+
+=== K.2.25. Backwards Compatibility chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#backward[Source in Appendix K]
+
+* SVG drops its Backwards Compatibility chapter. This rendering or specification item is out of scope.
+
+=== K.2.26. Extensibility chapter (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#extend[Source in Appendix K]
+
+* ForeignObject participates in graphics rendering. This rendering or specification item is out of scope.
+* ForeignObject width and height become presentation attributes. No shipped profile has demonstrated coverage for this change.
+* Extensibility material moves to Embedded Content and Document Structure. This rendering or specification item is out of scope.
+
+=== K.2.27. Document Type Definition appendix (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#svgdtd[Source in Appendix K]
+
+* SVG drops the DTD appendix because the language has no governing DTD. No shipped profile has demonstrated coverage for this change.
+
+=== K.2.28. SVG Document Object Model (DOM)(SVG 1.1 Only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#svgdom[Source in Appendix K]
+
+* SVG updates its DOM, events and style dependencies. This DOM API item is out of scope.
+* SVGException is removed. This DOM API item is out of scope.
+* SVG drops the section on hasFeature. This DOM API item is out of scope.
+* The DOM appendix drops generic event and error handling text. This DOM API item is out of scope.
+* Interfaces and methods relying on CSSValue are removed. This DOM API item is out of scope.
+* SVG revises dependencies on external DOM specifications. This DOM API item is out of scope.
+* DOM 4 is required and the living standard is recommended. This DOM API item is out of scope.
+* SVG drops the legacy Views dependency. This DOM API item is out of scope.
+* CSSOM defines the required style interfaces. This DOM API item is out of scope.
+* SVG requires Geometry Interfaces Level 1. This DOM API item is out of scope.
+* SVG requires clipboard APIs and events alongside UI Events. This DOM API item is out of scope.
+* SVG DOM requirements also apply to elements from other specifications. This DOM API item is out of scope.
+* Unknown SVG elements behave as SVGElement, with a draft recommendation for SVGUnknownElement. This DOM API item is out of scope.
+* Attribute reflection replaces the special textLength initialization rule. This DOM API item is out of scope.
+* Object initialization rules describe reflection of none and apply to external interfaces. This DOM API item is out of scope.
+* UI Events guidance covers element handlers and clipboard events. This DOM API item is out of scope.
+* DOM material moves into Data Types and Interactivity. This DOM API item is out of scope.
+
+=== K.2.29. IDL Definitions appendix
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#idl[Source in Appendix K]
+
+* The IDL appendix uses standard Web IDL. This DOM API item is out of scope.
+* The IDL appendix follows interface changes in the individual chapters. This DOM API item is out of scope.
+
+=== K.2.30. Java Language Binding appendix (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#java[Source in Appendix K]
+
+* Web IDL replaces the Java binding appendix. This DOM API item is out of scope.
+
+=== K.2.31. ECMAScript Language Binding appendix (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#escript[Source in Appendix K]
+
+* Web IDL replaces the ECMAScript binding appendix. This DOM API item is out of scope.
+
+=== K.2.32. Implementation Notes appendix (was Implementation Requirements in SVG 1.1)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#impreqs[Source in Appendix K]
+
+* The implementation notes drop guidance for out-of-range arc flags. No shipped profile has demonstrated coverage for this change.
+* Implementation requirements move into chapters and the appendix is renamed. This rendering or specification item is out of scope.
+* Error processing moves into Conformance. This rendering or specification item is out of scope.
+* Datatype rules and CSS Color take over value clamping. This rendering or specification item is out of scope.
+* Path guidance incorporates the normative elliptical arc notes. This rendering or specification item is out of scope.
+* Selection notes move into Text. This rendering or specification item is out of scope.
+* Printing notes move into Conformance. This rendering or specification item is out of scope.
+
+=== K.2.33. Accessibility Support appendix
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#access[Source in Appendix K]
+
+* SVG rewrites its accessibility appendix. This rendering or specification item is out of scope.
+
+=== K.2.34. Internationalization Support appendix (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#i18n[Source in Appendix K]
+
+* SVG removes the internationalization appendix. This rendering or specification item is out of scope.
+
+=== K.2.35. Minimizing SVG File Sizes appendix (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#minimize[Source in Appendix K]
+
+* SVG removes the file-size appendix. This rendering or specification item is out of scope.
+
+=== K.2.36. Animating SVG Documents appendix (SVG 2 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#animate-appendix[Source in Appendix K]
+
+* SVG adds an animation appendix. This rendering or specification item is out of scope.
+
+=== K.2.37. References appendix
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#refs[Source in Appendix K]
+
+* SVG drops its normative reference to CSS2. This rendering or specification item is out of scope.
+* SVG drops the informative reference to DOM Level 3 Core. This DOM API item is out of scope.
+* DOM Level 1 Core becomes an informative reference. This DOM API item is out of scope.
+* DOM4 replaces DOM Level 2 Core as a normative reference. This DOM API item is out of scope.
+* SMIL 3 becomes a normative reference. This rendering or specification item is out of scope.
+* SVG cites newer CSS modules, Filter Effects, WOFF and Web IDL normatively. This rendering or specification item is out of scope.
+* CSS Transitions and Animations gain informative references. This rendering or specification item is out of scope.
+* UI Events and DOM4 replace DOM Level 2 Events. This DOM API item is out of scope.
+* SVG cites WAI-ARIA 1.1 normatively. This rendering or specification item is out of scope.
+* SVG cites Shadow DOM normatively. This DOM API item is out of scope.
+* SVG removes the DOM Level 2 Views reference. This DOM API item is out of scope.
+* Geometry Interfaces becomes normative. This DOM API item is out of scope.
+* CSSOM becomes normative. This DOM API item is out of scope.
+* The Clipboard API and events become normative references. This DOM API item is out of scope.
+
+=== K.2.38. Element, Attribute, and Property index appendices
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#other-appendix[Source in Appendix K]
+
+* The element, attribute and property indexes reflect chapter changes. This rendering or specification item is out of scope.
+* SVG identifies onwheel as the mouse wheel handler attribute.
+  `svg_1_1_full_static` reports disallowed markup in the samples through `svg11.document.grammar`.
+  `svg_1_2_rfc` and `svg_1_2_rfc_with_rdf` report disallowed markup in the samples through `allowed_elements`.
+  `svg_2_secure_static` reports disallowed markup in the samples through `svg2.secure_static.processing`.
+
+=== K.2.39. IDL Index appendix (SVG 2 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#idlindex[Source in Appendix K]
+
+* SVG adds an IDL index. This DOM API item is out of scope.
+
+=== K.2.40. Feature Strings (SVG 1.1 only)
+
+https://www.w3.org/TR/2026/CR-SVG2-20261006/changes.html#feature[Source in Appendix K]
+
+* SVG removes the Feature Strings appendix. No shipped profile has demonstrated coverage for this change.
