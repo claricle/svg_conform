@@ -72,6 +72,22 @@ RSpec.describe SvgConform::Diagnostics::LensCoreAdapter do
       expect(reparsed).to eq(report)
     end
 
+    it "round-trips all four channels without ledger keys" do
+      add_all
+      report = described_class.call(result)
+      json = LensCore::Renderers::Json.render(report)
+      document = JSON.parse(json)
+      diagnostics = document.fetch("diagnostics")
+      expect(diagnostics.map { |diagnostic| diagnostic.fetch("severity") })
+        .to eq(%w[error error warning info])
+      expect(document).not_to have_key("conversion")
+      expect(diagnostics).to all(satisfy { |diagnostic| !diagnostic.key?("disposition") })
+
+      reparsed = LensCore::Parsers::Json.parse(json)
+      expect(reparsed).to eq(report)
+      expect(LensCore::Renderers::Json.render(reparsed)).to eq(json)
+    end
+
     it "keeps validity based on errors and validity errors only" do
       context.add_warning(rule: "w", node: node, message: "w")
       context.add_notice(rule: nil, node: node, message: "i", requirement_id: "x")
