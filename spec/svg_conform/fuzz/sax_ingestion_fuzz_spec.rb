@@ -28,9 +28,14 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
   profiles.each do |profile|
     it "validates and renders mutations for #{profile}" do
       validator = described_class.new
+      fixture = SvgFuzz::FIXTURES.first
+      control = SvgFuzz::Case.new(content: File.read(fixture), fixture: fixture,
+                                  mutation: :unmodified, index: "control")
+      mutations = SvgFuzz::Generator.new(seed: seed).each(iterations)
 
-      SvgFuzz::Generator.new(seed: seed).each(iterations) do |sample|
-        context = "FUZZ_SEED=#{seed} FUZZ_ITERATIONS=#{sample.index + 1} " \
+      # Every profile must render a control, even if all mutations are rejected.
+      [control].chain(mutations).each do |sample|
+        context = "FUZZ_SEED=#{seed} FUZZ_ITERATIONS=#{iterations} " \
                   "profile=#{profile} mutation=#{sample.mutation} " \
                   "fixture=#{File.basename(sample.fixture)} case=#{sample.index}"
 
@@ -40,15 +45,18 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
           Timeout.timeout(5) do
             result = begin
               validator.validate(sample.content, profile: profile)
-            rescue SvgConform::Error
+            rescue SvgConform::ParseError, SvgConform::ValidationError
+              raise if sample.equal?(control)
+
               next
             end
             expect(result).to be_a(SvgConform::ValidationResult), context
             json = LensCore::Renderers::Json.render(result.to_lens_core_report)
             expect(JSON.parse(json)).to be_a(Hash), context
           end
-        rescue StandardError => e
-          raise e.class, "#{context}: #{e.message}", e.backtrace
+        # Annotate and re-raise even fatal errors; never swallow a crash.
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          raise e.exception("#{context}: #{e.message}")
         end
       end
     end
