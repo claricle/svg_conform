@@ -60,12 +60,35 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
     end
   end
 
-  it "handles style ID references through the lucid_fix DOM path" do
-    svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' \
-          '<rect style="fill:url(#missing)"/></svg>'
+  [false, true].each do |fix|
+    context "with fix: #{fix}" do
+      def validate_style(style, fix:)
+        # Missing viewBox forces DOM validation when fix is enabled.
+        svg = <<~SVG
+          <svg xmlns="http://www.w3.org/2000/svg">
+            <defs><linearGradient id="present"/></defs><rect style="#{style}"/>
+          </svg>
+        SVG
+        result = validator.validate(svg, profile: :lucid_fix, fix: fix)
+        expect(result.document).to be_a(SvgConform::Document) if fix
+        expect(result.document).to be_nil unless fix
 
-    expect_safe_validation(svg, "profile=lucid_fix style ID reference fix=true",
-                           profile: :lucid_fix, fix: true)
+        result.errors.select { |error| error.requirement_id == "invalid_id_references" }.map(&:message)
+      end
+
+      it "reports a missing style reference" do
+        expect(validate_style(" fill : url(#missing) ", fix: fix))
+          .to eq(["style property fill references non-existent ID: missing"])
+      end
+
+      it "accepts a present style reference" do
+        expect(validate_style("fill:url(#present)", fix: fix)).to be_empty
+      end
+
+      it "ignores malformed style declarations" do
+        expect(validate_style(";;:;fill", fix: fix)).to be_empty
+      end
+    end
   end
 
   # Use the same corpus, mutations, seed and iteration controls as c4.

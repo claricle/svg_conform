@@ -221,6 +221,19 @@ module SvgConform
         check_style_id_references(node, context, existing_ids)
       end
 
+      def parse_style(style_string)
+        return {} if style_string.nil? || !style_string.valid_encoding?
+
+        style_string.split(";").each_with_object({}) do |declaration, properties|
+          property, value = declaration.split(":", 2).map(&:strip)
+          next if property.nil? || property.empty? || value.nil? || value.empty?
+
+          properties[property] = value
+        end
+      rescue Encoding::CompatibilityError
+        {}
+      end
+
       def check_style_id_references(node, context, existing_ids)
         style_value = get_attribute(node, "style")
         return unless style_value
