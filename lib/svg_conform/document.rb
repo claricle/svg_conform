@@ -255,6 +255,10 @@ module SvgConform
     private
 
     def parse_document
+      if @content.is_a?(String) && !@content.valid_encoding?
+        raise ParseError, "SVG input has invalid #{@content.encoding} encoding"
+      end
+
       begin
         # Create a Moxml context and parse the document. The adapter
         # is leptris (the stack engine); re-verify the attribute-

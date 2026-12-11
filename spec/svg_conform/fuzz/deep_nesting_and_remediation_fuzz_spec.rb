@@ -68,6 +68,15 @@ RSpec.describe SvgConform::Validator, "#validate" do # rubocop:disable RSpec/Spe
       .to raise_error(SvgConform::ParseError, /NUL byte/)
   end
 
+  %i[svg_1_1_full_static svg_2_secure_static].each do |profile|
+    it "raises a parse error for invalid UTF-8 in the #{profile} DOM path" do
+      sample = SvgFuzz::Generator.new(seed: 2).each(111).to_a.last
+
+      expect { validator.validate(sample.content, profile: profile, fix: true) }
+        .to raise_error(SvgConform::ParseError, /invalid UTF-8/)
+    end
+  end
+
   [false, true].each do |fix|
     context "with fix: #{fix}" do
       def validate_reference(value, fix:, attribute: "style")
