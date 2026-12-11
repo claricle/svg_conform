@@ -73,16 +73,6 @@ module SvgConform
         map "allow_rdf_metadata", to: :allow_rdf_metadata
       end
 
-      def coverage
-        configs = element_configs || []
-        super.merge(
-          elements: (configs.map(&:tag) + Array(disallowed_elements)).compact.uniq,
-          attributes: configs.flat_map { |config| Array(config.attr) }
-            .map { |name| name.delete_prefix("!") }.uniq,
-          attribute_patterns: allowed_attribute_patterns.uniq,
-        )
-      end
-
       def initialize(**args)
         super(args)
         after_initialize

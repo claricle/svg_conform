@@ -20,11 +20,6 @@ module SvgConform
         map "forbidden_attributes", to: :forbidden_attributes
       end
 
-      def coverage
-        super.merge(elements: forbidden_elements.uniq,
-                    attributes: forbidden_attributes.uniq)
-      end
-
       def validate_document(document, context)
         document.traverse do |node|
           check(node, context) if should_check_node?(node)
