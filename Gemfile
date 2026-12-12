@@ -7,7 +7,7 @@ gemspec
 
 gem "canon", "~>0.1.10"
 gem "leptris", ">= 1.9.399.0"
-gem "lutaml-model", "~> 0.8.155" # rubygems line; drop the git-main float
+gem "lutaml", "~> 0.12.0" # the renamed lutaml-model (lutaml/lutaml v0.12.x)
 gem "moxml", "~> 0.6.0"
 # lens_core is optional at runtime (#121); development and CI use the released v1 gem.
 gem "lens_core", "~> 0.1"
