@@ -81,10 +81,10 @@ Remediations fix validation failures. They run in DOM mode:
 
 Profiles are defined in YAML under `config/profiles/`:
 - `base.yml` - Common requirements shared by other profiles
-- `metanorma.yml`, `svg_1_2_rfc.yml`, etc. - Specific profile definitions
+- `metanorma-sample.yml`, `svg_1_2_rfc.yml`, etc. - Specific profile definitions
 - Profile class map is built dynamically from filesystem in `Profile.build_class_map`
 
-Profiles support `import` to inherit from other profiles (e.g., `metanorma` imports `base`).
+Profiles support `import` to inherit from other profiles (e.g., `metanorma-sample` imports `base`).
 
 ### CLI Structure
 
