@@ -13,12 +13,24 @@ Gem::Specification.new do |spec|
   spec.email = ["open.source@ribose.com"]
 
   spec.summary = "SVG profile conformance checker for Ruby."
+  spec.description = <<~HEREDOC
+    SvgConform validates SVG documents against configurable profiles and
+    remediates profile violations where a fix is possible. Profiles are
+    consumer policy: requirements, remediations and configuration are
+    declared in YAML, so a consumer can author its own profile instead of
+    editing code. Validation streams through a SAX parser, so memory use
+    does not scale with document size; remediation runs on a DOM. Ships a
+    Thor CLI (svg_conform check / profiles / svgcheck) and a reference
+    manifest of IDs and references for consumer-level checks. Diagnostic
+    rendering rides the lens_core gem.
+  HEREDOC
   spec.homepage = "https://github.com/claricle/svg_conform"
-  spec.license = "BSD-2-Clause"
+  spec.license = "BSD-3-Clause"
   spec.required_ruby_version = Gem::Requirement.new(">= 3.1.0")
 
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
+  spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
   spec.metadata["bug_tracker_uri"] = "#{spec.homepage}/issues"
   spec.metadata["rubygems_mfa_required"] = "true"
 
