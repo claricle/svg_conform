@@ -39,6 +39,29 @@ RSpec.describe SvgConform::Commands::Check do
   end
 
   describe "#execute" do
+    it "keeps initial coverage when malformed input raises during remediation" do
+      Dir.mktmpdir do |directory|
+        input_dir = File.join(directory, "inputs")
+        Dir.mkdir(input_dir)
+        valid_path = File.join(input_dir, "valid.svg")
+        broken_path = File.join(input_dir, "broken.svg")
+        File.write(valid_path, valid_svg)
+        File.write(broken_path, "<svg><unclosed")
+        files = [valid_path, broken_path]
+
+        initial = run_batch(files, directory)
+        expect(initial.fetch("files").last.fetch("status")).to eq("failed")
+        expect(initial.fetch("files").last.fetch("errors_before")).to be > 0
+
+        fixed = run_batch(files, directory, fix: true)
+        broken = fixed.fetch("files").last
+        expect(broken.fetch("status")).to eq("error")
+        expect(broken.fetch("errors_before"))
+          .to eq(initial.fetch("files").last.fetch("errors_before"))
+        expect(fixed.fetch("coverage")).to eq(initial.fetch("coverage"))
+      end
+    end
+
     it "sums initial fixture coverage even with fixes and unreadable inputs" do
       fixtures = File.expand_path("../../fixtures", __dir__)
       files = [

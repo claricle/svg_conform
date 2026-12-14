@@ -75,8 +75,7 @@ module SvgConform
     private
 
     def aggregate_coverage
-      reports = files.reject { |file| file.status == "error" }
-        .filter_map(&:coverage)
+      reports = files.filter_map(&:coverage)
       return if reports.empty?
 
       counts = reports.each_with_object({}) do |report, totals|
