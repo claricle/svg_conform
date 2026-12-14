@@ -6,7 +6,8 @@ module SvgConform
   # Represents the result of validating an SVG document
   class ValidationResult
     attr_reader :document, :profile, :errors, :warnings, :validity_errors,
-                :infos, :fixes_applied, :fixed_document, :reference_manifest
+                :infos, :fixes_applied, :fixed_document, :reference_manifest,
+                :coverage
 
     def initialize(document, profile, context)
       @document = document
@@ -18,6 +19,7 @@ module SvgConform
       @fixes_applied = []
       @fixed_document = nil
       @reference_manifest = context.reference_manifest
+      @coverage = context.coverage_tally&.to_coverage
     end
 
     def valid?
@@ -191,7 +193,8 @@ module SvgConform
       LensCore::Report.new(
         producer: report.producer, profile: report.profile,
         valid: report.valid, diagnostics: report.diagnostics,
-        timestamp: report.timestamp, extensions: extensions
+        timestamp: report.timestamp, extensions: extensions,
+        **Diagnostics::LensCoreAdapter.coverage_options(coverage)
       )
     end
 

@@ -30,6 +30,21 @@ RSpec.describe SvgConform::Diagnostics::LensCoreAdapter do
   end
 
   describe ".call" do
+    it "reports SAX coverage by element name for a fixture SVG" do
+      fixture = File.expand_path("../../fixtures/diagnostics/external-reference-info.svg",
+                                 __dir__)
+      validation = SvgConform::Validator.new.validate_file(fixture)
+      report = described_class.call(validation)
+      counters = { "seen" => 1, "checked" => 1, "errors" => 0,
+                   "warnings" => 0, "infos" => 0 }
+
+      expect(report.coverage.unit).to eq("element")
+      expect(report.coverage.counts).to eq(
+        "svg" => counters, "a" => counters.merge("infos" => 1), "rect" => counters,
+      )
+      expect(JSON.parse(validation.to_json).fetch("coverage")).to eq(report.coverage.to_h)
+    end
+
     { "viewBox='0 0 10 10'" => true, "" => false }.each do |attributes, valid|
       it "round-trips a #{valid ? 'valid' : 'invalid'} SVG report without ledger keys" do
         svg = "<svg xmlns='http://www.w3.org/2000/svg' #{attributes}/>"

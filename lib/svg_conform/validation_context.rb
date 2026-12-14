@@ -113,7 +113,15 @@ module SvgConform
     attr_reader :fixes
 
     # Reference manifest tracking IDs and references
-    attr_reader :reference_manifest
+    attr_reader :reference_manifest, :coverage_tally
+
+    def record_element(name)
+      return unless defined?(LensCore::Coverage::Tally)
+
+      @coverage_tally ||= LensCore::Coverage::Tally.new(unit: "element")
+      @coverage_tally.seen(name)
+      @coverage_tally.checked(name)
+    end
 
     # Delegate error tracking methods to ErrorTracker
     def errors
@@ -182,23 +190,26 @@ module SvgConform
 
     def add_error(node:, message:, rule: nil, requirement: nil,
 requirement_id: nil, severity: nil, fix: nil, data: {})
-      @error_tracker.add_error(
+      issue = @error_tracker.add_error(
         node: node, message: message, rule: rule, requirement: requirement,
         requirement_id: requirement_id, severity: severity, fix: fix, data: data
       )
+      record_element_finding(issue, issue.warning? ? "warning" : "error")
     end
 
     def add_warning(rule:, node:, message:, fix: nil)
-      @error_tracker.add_warning(rule: rule, node: node, message: message,
-                                 fix: fix)
+      issue = @error_tracker.add_warning(rule: rule, node: node,
+                                         message: message, fix: fix)
+      record_element_finding(issue, "warning")
     end
 
     # Add an informational notice (delegates to ErrorTracker)
     def add_notice(rule:, node:, message:, fix: nil, data: {},
                    requirement_id: nil)
-      @error_tracker.add_notice(rule: rule, node: node, message: message,
-                                fix: fix, data: data,
-                                requirement_id: requirement_id)
+      issue = @error_tracker.add_notice(rule: rule, node: node, message: message,
+                                        fix: fix, data: data,
+                                        requirement_id: requirement_id)
+      record_element_finding(issue, "info")
     end
 
     def add_fix(fix)
@@ -249,7 +260,7 @@ column_number: nil)
     # Add notice for external references (not errors)
     def add_external_reference_notice(node:, reference:, message: nil,
                                       requirement_id: nil)
-      @error_tracker.add_notice(
+      add_notice(
         rule: nil,
         node: node,
         message: message || "External reference: #{reference.value}",
@@ -262,6 +273,15 @@ column_number: nil)
     # Delegates to NodeIdManager which handles both SAX and DOM modes
     def generate_node_id(node)
       @node_id_manager.generate_node_id(node)
+    end
+
+    private
+
+    def record_element_finding(issue, severity)
+      if @coverage_tally && issue.node.is_a?(ElementProxy)
+        @coverage_tally.record(issue.element_name, severity)
+      end
+      issue
     end
   end
 end
