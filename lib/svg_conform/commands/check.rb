@@ -159,6 +159,7 @@ module SvgConform
           initial_result = validator.validate_file(file,
                                                    profile: @options[:profile].to_sym)
 
+          file_result.coverage = initial_result.coverage
           file_result.valid_before = initial_result.valid?
           file_result.errors_before = initial_result.errors.count
 

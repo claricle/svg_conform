@@ -5,6 +5,8 @@ require "lutaml/model"
 module SvgConform
   # Result for a single file in batch processing
   class FileResult < Lutaml::Model::Serializable
+    attr_accessor :coverage
+
     attribute :filename, :string
     attribute :original_path, :string
     attribute :valid_before, :boolean
@@ -41,6 +43,7 @@ module SvgConform
     attribute :success_rate, :float
     attribute :files, FileResult, collection: true, default: []
     attribute :manifest, :hash, default: {}
+    attribute :coverage, :hash
 
     yaml do
       map "directory", to: :directory
@@ -54,9 +57,11 @@ module SvgConform
       map "success_rate", to: :success_rate
       map "files", to: :files
       map "manifest", to: :manifest
+      map "coverage", to: :coverage
     end
 
     def calculate_statistics
+      self.coverage = aggregate_coverage&.to_h
       self.total_files = files.length
       self.valid_before = files.count(&:valid_before)
       self.valid_after = files.count(&:valid_after)
@@ -65,6 +70,22 @@ module SvgConform
         ["failed", "error"].include?(f.status)
       end
       self.success_rate = total_files.zero? ? 0.0 : (valid_after.to_f / total_files * 100).round(1)
+    end
+
+    private
+
+    def aggregate_coverage
+      reports = files.filter_map(&:coverage)
+      return if reports.empty?
+
+      counts = reports.each_with_object({}) do |report, totals|
+        report.counts.each do |name, counters|
+          totals[name] = totals.fetch(name, {}).merge(counters) do |_key, sum, count|
+            sum + count
+          end
+        end
+      end
+      LensCore::Coverage.new(unit: "element", counts: counts)
     end
   end
 end

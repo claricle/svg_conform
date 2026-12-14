@@ -47,7 +47,12 @@ module SvgConform
           diagnostics: diagnostics(validation_result, profile),
           timestamp: timestamp,
           extensions: file_extension(validation_result, filename),
+          **coverage_options(validation_result.coverage),
         )
+      end
+
+      def coverage_options(coverage)
+        coverage ? { coverage: coverage } : {}
       end
 
       def file_extension(result, filename)

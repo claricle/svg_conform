@@ -78,6 +78,7 @@ module SvgConform
 
     # SAX Event: Element start tag
     def start_element(name, attributes = [])
+      @context.record_element(name)
       attrs = attributes.to_h
 
       # Calculate position among siblings at current level
