@@ -1,0 +1,40 @@
+name: SVG parser fuzzing
+
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'lib/**'
+      - 'config/profiles/**'
+      - 'spec/svg_conform/fuzz/**'
+      - 'spec/support/svg_fuzz.rb'
+      - 'spec/spec_helper.rb'
+      - 'spec/fixtures/**'
+      - 'Gemfile'
+      - 'svg_conform.gemspec'
+      - '.github/workflows/fuzz.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [16129, 73241, 20261215]
+    env:
+      FUZZ_SEED: ${{ matrix.seed }}
+      FUZZ_ITERATIONS: ${{ github.event_name == 'pull_request' && '32' || '256' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+      - name: Run parser fuzz specs
+        run: bundle exec rspec spec/svg_conform/fuzz --format documentation

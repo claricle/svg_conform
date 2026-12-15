@@ -1,10 +1,88 @@
 # frozen_string_literal: true
 
+require "ffi"
+require "json"
+require "timeout"
+
 module SvgFuzz
   MUTATIONS = %i[truncation unclosed_tag mismatched_tag bad_entity
                  bad_encoding duplicate_attribute random_bytes huge_attribute].freeze
   FIXTURES = Dir[File.expand_path("../fixtures/profiles/*/valid/*.svg", __dir__)].freeze
   Case = Struct.new(:content, :fixture, :mutation, :index, keyword_init: true)
+
+  # getrusage includes native parser allocations, unlike ObjectSpace or GC.stat.
+  # Linux and macOS use two timevals followed by fourteen longs for struct rusage.
+  module ResourceUsage
+    extend FFI::Library
+
+    ffi_lib FFI::Library::LIBC
+    attach_function :getrusage, %i[int pointer], :int
+
+    def self.peak_bytes
+      buffer = FFI::MemoryPointer.new(:long, 18)
+      raise "getrusage failed" unless getrusage(0, buffer).zero?
+
+      peak = buffer.get_long(4 * FFI.type_size(:long))
+      RUBY_PLATFORM.include?("darwin") ? peak : peak * 1024
+    end
+  end
+
+  class WorkerError < StandardError; end
+
+  # A parent-side watchdog also catches native hangs, aborts and stack overflows.
+  # Linux additionally has an address-space ceiling; both platforms assert peak
+  # resident memory for each fresh worker, including input construction.
+  class Worker
+    MEMORY_LIMIT = 256 * 1024 * 1024
+    ADDRESS_SPACE_LIMIT = 1024 * 1024 * 1024
+    TIME_LIMIT = 10
+
+    def self.run(context)
+      reader, writer = IO.pipe
+      pid = fork do
+        reader.close
+        Process.setrlimit(:CORE, 0)
+        if RUBY_PLATFORM.include?("linux")
+          Process.setrlimit(:AS, ADDRESS_SPACE_LIMIT)
+        end
+        report = begin
+          yield
+          { peak_bytes: ResourceUsage.peak_bytes }
+        rescue Exception => e # rubocop:disable Lint/RescueException
+          # Transport failures, including fatal Ruby errors, to the parent.
+          { error: "#{e.class}: #{e.message}", backtrace: e.backtrace }
+        end
+        writer.write(JSON.generate(report))
+        writer.close
+        exit! 0
+      end
+      writer.close
+      output, status = Timeout.timeout(TIME_LIMIT) do
+        [reader.read, Process.waitpid2(pid).last]
+      end
+      pid = nil
+      raise WorkerError, "#{context}: worker #{status}" unless status.success?
+
+      report = JSON.parse(output)
+      if report["error"]
+        raise WorkerError, "#{context}: #{report['error']}", report["backtrace"]
+      end
+      if report.fetch("peak_bytes") > MEMORY_LIMIT
+        raise WorkerError, "#{context}: peak RSS #{report['peak_bytes']} exceeds #{MEMORY_LIMIT} bytes"
+      end
+
+      report
+    rescue Timeout::Error
+      raise WorkerError, "#{context}: worker exceeded #{TIME_LIMIT} seconds"
+    ensure
+      reader&.close unless reader&.closed?
+      writer&.close unless writer&.closed?
+      if pid
+        Process.kill("KILL", pid)
+        Process.waitpid(pid)
+      end
+    end
+  end
 
   # A local RNG and sorted corpus keep reproduction independent of RSpec's seed.
   class Generator
