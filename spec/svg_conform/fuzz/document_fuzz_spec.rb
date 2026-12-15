@@ -76,6 +76,24 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     expect(result.transformed).to be_nil
   end
 
+  {
+    "<title>&label;</title>" => "<title>example</title>",
+    '<g id="&label;"/>' => 'id="example"',
+  }.each do |body, expanded|
+    it "preserves the internal entity in #{body} during SVG 1.1 validation" do
+      SvgFuzz::Worker.run("SVG 1.1 #{body}") do
+        xml = <<~SVG
+          <!DOCTYPE svg [<!ENTITY label "example">]>
+          <svg xmlns="http://www.w3.org/2000/svg">#{body}</svg>
+        SVG
+        result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+        expect(result.issues).to be_empty
+        expect(result.transformed).to include(expanded)
+      end
+    end
+  end
+
   it "reports a truncated internal entity declaration through the SVG 1.1 parser" do
     SvgFuzz::Worker.run("SVG 1.1 truncated declaration") do
       xml = '<!DOCTYPE svg [<!ENTITY label "unfinished'
