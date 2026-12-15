@@ -117,6 +117,48 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(conformance.validate(source).issues).to be_empty
     end
 
+    it "decodes a binary Latin-1 entity value using the XML declaration" do
+      source = <<~XML.b.freeze
+        <?xml version="1.0" encoding="ISO-8859-1"?>
+        <!DOCTYPE svg [<!ENTITY a "caf\xE9">]>
+        <svg #{ns}><title>&a;</title></svg>
+      XML
+
+      result = conformance.validate(source)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include('encoding="UTF-8"', "<title>café</title>")
+      expect(source.encoding).to eq(Encoding::BINARY)
+    end
+
+    it "combines Latin-1 bytes with a character reference outside Latin-1" do
+      source = <<~XML.b
+        <?xml version='1.0' encoding = 'ISO-8859-1'?>
+        <!DOCTYPE svg [<!ENTITY a "caf\xE9 &#x20AC;">]>
+        <svg #{ns}><title>&a;</title></svg>
+      XML
+
+      result = conformance.validate(source)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include("<title>café €</title>")
+    end
+
+    ["UTF-8", "unknown-charset"].each do |encoding|
+      it "reports undecodable binary entity text declared as #{encoding} as malformed XML" do
+        source = <<~XML.b
+          <?xml version="1.0" encoding="#{encoding}"?>
+          <!DOCTYPE svg [<!ENTITY a "caf\xE9">]>
+          <svg #{ns}><title>&a;</title></svg>
+        XML
+
+        result = conformance.validate(source)
+
+        expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+        expect(result.transformed).to be_nil
+      end
+    end
+
     stages = { "literal" => "&#", "replacement text" => "&#38;#" }
     { "decimal" => "", "hexadecimal" => "x" }.each do |base, prefix|
       stages.each do |stage, opener|

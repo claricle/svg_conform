@@ -41,6 +41,7 @@ module SvgConform
 
       PUBLIC_DOCTYPE_RE = /<!DOCTYPE[^>]*>/
       XML_DECL_VERSION = /\A\s*<\?xml[^?]*\bversion\s*=\s*["']([^"']+)["']/
+      XML_DECL_ENCODING = /\A(<\?xml(?=\s)[^?]*?\sencoding\s*=\s*)["']([A-Za-z][\w.-]*)["']/
       ELEMENT_DECL = /<!ELEMENT\s+([A-Za-z_:][A-Za-z0-9._:-]*)/
       ATTLIST_DECL = /<!ATTLIST\s+([A-Za-z_:][A-Za-z0-9._:-]*)(.*?)>/m
       ATTR_DECL = /([A-Za-z_:][A-Za-z0-9._:-]*)\s+(?:CDATA|ID|IDREF|IDREFS|ENTITY|ENTITIES|NMTOKEN|NMTOKENS|NOTATION|\()/m
@@ -61,6 +62,10 @@ module SvgConform
 
       def validate(source)
         source = source.to_s
+        if source.include?("<!ENTITY")
+          source = utf8_entity_source(source)
+          return failure(:malformed_xml, "invalid XML encoding") unless source
+        end
         return failure(:external_entity, "external entities are not permitted") if external_entity?(source)
 
         parsed = parse_expanded(source)
@@ -185,6 +190,20 @@ module SvgConform
 
       def external_entity?(source)
         source.match?(EXTERNAL_ENTITY)
+      end
+
+      # Leptris treats entity text as UTF-8. Decode the original bytes before
+      # mixing them with UTF-8 characters produced by numeric references.
+      def utf8_entity_source(source)
+        declaration = XML_DECL_ENCODING.match(source.b)
+        encoding = declaration ? declaration[2] : source.encoding
+        encoding = Encoding::UTF_8 if encoding == Encoding::BINARY
+        decoded = source.encode(Encoding::UTF_8, encoding)
+        return unless decoded.valid_encoding?
+
+        declaration ? decoded.sub(XML_DECL_ENCODING, '\1"UTF-8"') : decoded
+      rescue EncodingError
+        nil
       end
 
       # Entities are expanded (Appendix G.2) only after the source is known
