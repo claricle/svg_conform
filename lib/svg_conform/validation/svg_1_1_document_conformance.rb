@@ -224,19 +224,24 @@ module SvgConform
         subset = internal_subset_range(source)
         return source unless subset
 
-        illegal = markup = false
+        markup = false
         resolved = source[subset].gsub(ENTITY_LITERAL_TOKEN) do |token|
           head, double_quoted, single_quoted, tail = Regexp.last_match.captures
           next token unless head
 
           value = double_quoted || single_quoted
           replacement = value.gsub(CHAR_REF) do |ref|
-            char_ref(Regexp.last_match) || (illegal = ref)
+            char = char_ref(Regexp.last_match)
+            return illegal_char_ref(ref) unless char
+
+            char
           end
           literal = replacement.gsub(REPLACEMENT_TOKEN) do |token|
             match = Regexp.last_match
             if match[1] || match[2]
-              char = char_ref(match) || (illegal = token)
+              char = char_ref(match)
+              return illegal_char_ref(token) unless char
+
               LITERAL_ESCAPES.fetch(char, char)
             elsif token == "<"
               markup = true
@@ -247,7 +252,6 @@ module SvgConform
           end
           %(#{head}"#{literal}"#{tail})
         end
-        return failure(:malformed_xml, "illegal character reference #{illegal} in an entity value") if illegal
         return nil if markup
 
         source[0...subset.begin] + resolved + source[subset.end..]
@@ -275,10 +279,22 @@ module SvgConform
 
       # nil for a code point XML 1.0 does not allow as a Char.
       def char_ref(match)
-        code = match[1] ? match[1].to_i(16) : match[2].to_i
+        # U+10FFFF needs at most six hex or seven decimal digits. Strip
+        # leading zeroes in linear time before bounding integer conversion;
+        # converting an arbitrary decimal run builds a costly big integer.
+        digits = (match[1] || match[2]).sub(/\A0+/, "")
+        return if digits.length > (match[1] ? 6 : 7)
+
+        code = digits.to_i(match[1] ? 16 : 10)
         valid = [0x9, 0xA, 0xD].include?(code) || (0x20..0xD7FF).cover?(code) ||
           (0xE000..0xFFFD).cover?(code) || (0x10000..0x10FFFF).cover?(code)
         [code].pack("U") if valid
+      end
+
+      def illegal_char_ref(reference)
+        sample = reference.byteslice(0, 64)
+        sample += "..." if reference.bytesize > 64
+        failure(:malformed_xml, "illegal character reference #{sample} in an entity value")
       end
 
       def write_element(node, out, root: false)

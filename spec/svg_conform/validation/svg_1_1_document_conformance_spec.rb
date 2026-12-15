@@ -117,6 +117,75 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(conformance.validate(source).issues).to be_empty
     end
 
+    stages = { "literal" => "&#", "replacement text" => "&#38;#" }
+    { "decimal" => "", "hexadecimal" => "x" }.each do |base, prefix|
+      stages.each do |stage, opener|
+        context "with a long #{base} character reference in #{stage}" do
+          let(:source) do
+            reference = "#{opener}#{prefix}#{'9' * 256};"
+            %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+          end
+
+          it "rejects it without converting an unbounded digit string to an integer" do
+            # Observe conversion sizes, not elapsed time: even this small input
+            # catches the arbitrary-precision conversion behind the slowdown.
+            conversions = []
+            trace = TracePoint.new(:c_call) do |event|
+              if event.method_id == :to_i && event.self.is_a?(String)
+                conversions << event.self.bytesize
+              end
+            end
+            result = trace.enable { conformance.validate(source.freeze) }
+
+            expect(conversions).to all(be <= 7)
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.transformed).to be_nil
+          end
+
+          it "bounds the malformed XML diagnostic" do
+            result = conformance.validate(source.freeze)
+
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.issues.first.message).to include("illegal character reference")
+            expect(result.issues.first.message.bytesize).to be <= 128
+          end
+
+          it "preserves valid references with many leading zeroes" do
+            digits = prefix.empty? ? "169" : "a9"
+            reference = "#{opener}#{prefix}#{'0' * 256}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml.freeze)
+
+            expect(result.issues).to be_empty
+            expect(result.transformed).to include("<title>©</title>")
+          end
+
+          it "preserves the largest XML code point" do
+            digits = prefix.empty? ? "1114111" : "10ffff"
+            reference = "#{opener}#{prefix}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml)
+
+            expect(result.issues).to be_empty
+            expect(result.transformed).to include("<title>\u{10FFFF}</title>")
+          end
+
+          it "rejects a code point above the XML range with the same digit count" do
+            digits = prefix.empty? ? "1114112" : "110000"
+            reference = "#{opener}#{prefix}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml)
+
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.transformed).to be_nil
+          end
+        end
+      end
+    end
+
     {
       "a double-quoted value" => '<!ENTITY a "x]>y">',
       "a single-quoted value" => "<!ENTITY a 'x]>y'>",
