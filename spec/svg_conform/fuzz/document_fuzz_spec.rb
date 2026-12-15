@@ -128,6 +128,45 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     expect(result.issues).to be_empty
   end
 
+  it "does not report a grammar error for a valid document whose entity holds markup" do
+    xml = <<~SVG
+      <!DOCTYPE svg [<!ENTITY a "<desc>d</desc>">]>
+      <svg version="1.1" xmlns="http://www.w3.org/2000/svg">&a;<rect width="1" height="1"/></svg>
+    SVG
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+    expect(result.issues).to be_empty
+    expect(result.transformed).not_to include("&lt;desc&gt;")
+  end
+
+  {
+    "<title>&copy;</title>" => "<title>© 2026</title>",
+    "<title>&nbsp;</title>" => "<title>a b</title>",
+    '<g class="&copy;"/>' => %(class="© 2026"),
+  }.each do |body, expanded|
+    it "resolves character references in the entity literal for #{body}" do
+      xml = <<~SVG
+        <!DOCTYPE svg [<!ENTITY copy "&#169; 2026"><!ENTITY nbsp "a&#xA0;b">]>
+        <svg xmlns="http://www.w3.org/2000/svg">#{body}</svg>
+      SVG
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include(expanded)
+    end
+  end
+
+  it "resolves a quote character reference in an attribute entity" do
+    xml = <<~SVG
+      <!DOCTYPE svg [<!ENTITY q "&#34;x&#34;">]>
+      <svg xmlns="http://www.w3.org/2000/svg"><g class="&q;"/></svg>
+    SVG
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+    expect(result.issues).to be_empty
+    expect(result.transformed).to include('class="&quot;x&quot;"')
+  end
+
   { "billion laughs" => SvgFuzz.billion_laughs,
     "quadratic blowup" => SvgFuzz.quadratic_blowup }.each do |name, (declarations, references)|
     it "reports the #{name} expansion limit as malformed SVG 1.1 XML" do

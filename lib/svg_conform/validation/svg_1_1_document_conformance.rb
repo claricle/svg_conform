@@ -25,6 +25,12 @@ module SvgConform
       DTD_PATH = File.join(DATA_DIR, "svg11-flat-20110816.dtd")
       MANIFEST_PATH = File.join(DATA_DIR, "manifest.yml")
       EXTERNAL_ENTITY = /<!ENTITY\s+(?:%\s+)?[^\s>]+\s+(?:SYSTEM|PUBLIC)\b/m
+      INTERNAL_SUBSET = /<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/m
+      GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%>]+\s+)(["'])(.*?)\2(\s*>)/m
+      CHAR_REF = /&#(?:x(\h+)|(\d+));/
+      # After character references resolve, the only "&" left may start a
+      # general entity reference; anything else is not plain text.
+      STRAY_AMPERSAND = /&(?![A-Za-z_:][A-Za-z0-9._:-]*;)/
 
       PUBLIC_DOCTYPE_RE = /<!DOCTYPE[^>]*>/
       XML_DECL_VERSION = /\A\s*<\?xml[^?]*\bversion\s*=\s*["']([^"']+)["']/
@@ -179,15 +185,55 @@ module SvgConform
       def parse_expanded(source)
         return Moxml.parse(source) unless source.include?("<!ENTITY")
 
+        # Leptris inserts replacement text as character data and leaves
+        # character references in entity literals unresolved. Resolve those
+        # references up front (XML 1.0 4.5); a value that still holds markup
+        # keeps the unexpanded Moxml parse rather than become escaped text.
+        literal_source = resolve_entity_literals(source)
+        return Moxml.parse(source) unless literal_source
+
         # Moxml preprocesses named references before the DTD reaches Leptris.
-        # Parse the original declarations with native limits and no recovery,
-        # then wrap the expanded tree for the Appendix G.2 transform.
-        document = Leptris::XML.parse(source, strict: true, recover: false)
+        # Parse the declarations with native limits and no recovery, then
+        # wrap the expanded tree for the Appendix G.2 transform.
+        document = Leptris::XML.parse(literal_source, strict: true, recover: false)
         Moxml::Node.wrap(document, Moxml.new(:leptris))
       rescue Leptris::XML::ParseError => e
         failure(:malformed_xml, e.message)
       rescue Moxml::ParseError => e
         failure(:malformed_xml, e.message, e.line)
+      end
+
+      # Returns the source with character references resolved inside each
+      # internal general entity literal, or nil when a replacement text
+      # holds markup (or both quote kinds) that Leptris cannot insert as
+      # parsed content. Linear in the subset; no reference is expanded.
+      def resolve_entity_literals(source)
+        subset = source.match(INTERNAL_SUBSET)
+        return source unless subset
+
+        plain = true
+        resolved = subset[1].gsub(GENERAL_ENTITY_DECL) do
+          head, value, tail = Regexp.last_match.values_at(1, 3, 4)
+          text = value.gsub(CHAR_REF) do |ref|
+            char = char_ref(Regexp.last_match)
+            plain = false unless char
+            char || ref
+          end
+          quote = text.include?('"') ? "'" : '"'
+          plain = false if text.include?("<") || text.match?(STRAY_AMPERSAND) || text.include?(quote)
+          "#{head}#{quote}#{text}#{quote}#{tail}"
+        end
+        return nil unless plain
+
+        source[0...subset.begin(1)] + resolved + source[subset.end(1)..]
+      end
+
+      # nil for a code point XML 1.0 does not allow as a Char.
+      def char_ref(match)
+        code = match[1] ? match[1].to_i(16) : match[2].to_i
+        valid = [0x9, 0xA, 0xD].include?(code) || (0x20..0xD7FF).cover?(code) ||
+          (0xE000..0xFFFD).cover?(code) || (0x10000..0x10FFFF).cover?(code)
+        [code].pack("U") if valid
       end
 
       def write_element(node, out, root: false)
