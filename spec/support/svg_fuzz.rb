@@ -10,6 +10,18 @@ module SvgFuzz
   FIXTURES = Dir[File.expand_path("../fixtures/profiles/*/valid/*.svg", __dir__)].freeze
   Case = Struct.new(:content, :fixture, :mutation, :index, keyword_init: true)
 
+  # Ten levels of ten references: 30 GB of "lol" if fully expanded.
+  # Returns the internal subset declarations and the body reference.
+  def self.billion_laughs
+    levels = (1..10).map { |i| %(<!ENTITY lol#{i} "#{"&lol#{i - 1};" * 10}">) }
+    [%(<!ENTITY lol0 "lol">#{levels.join}), "&lol10;"]
+  end
+
+  # One 64 KiB entity referenced 1,000 times: 64 MiB if expanded.
+  def self.quadratic_blowup
+    [%(<!ENTITY big "#{'x' * 65_536}">), "&big;" * 1_000]
+  end
+
   def self.large_attribute(attribute, size)
     element, value = case attribute
                      when "d" then ["path", "M0 0".ljust(size)]
