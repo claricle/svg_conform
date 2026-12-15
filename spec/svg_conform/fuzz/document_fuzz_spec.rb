@@ -68,12 +68,22 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     end
   end
 
-  it "reports an entity expansion limit error as malformed SVG 1.1 XML" do
+  it "maps a simulated parser limit error to malformed SVG 1.1 XML" do
     allow(Moxml).to receive(:parse).and_raise(Moxml::ParseError.new("entity amplification limit"))
     result = SvgConform::Validation::Svg11DocumentConformance.new.validate("<svg/>")
 
     expect(result.issues.map(&:kind)).to eq([:malformed_xml])
     expect(result.transformed).to be_nil
+  end
+
+  it "reports a truncated internal entity declaration through the SVG 1.1 parser" do
+    SvgFuzz::Worker.run("SVG 1.1 truncated declaration") do
+      xml = '<!DOCTYPE svg [<!ENTITY label "unfinished'
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+      expect(result.transformed).to be_nil
+    end
   end
 
   identifiers = ["SYSTEM", 'PUBLIC "test"']
@@ -132,6 +142,16 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
         expect(result.errors).to be_empty
       end
 
+      it "detects character output one byte over the entity budget" do
+        # Use predefined XML references so the SAX control reaches characters
+        # even when the engine rejects all internal subsets.
+        expect do
+          SvgFuzz::Worker.run("#{parser} output control") do
+            expect_bounded_entity(parser, nil, "&amp;" * 4086)
+          end
+        end.to raise_error(SvgFuzz::WorkerError, /entity output exceeded 4096 bytes with 4097 bytes/)
+      end
+
       it "bounds repeated internal references" do
         SvgFuzz::Worker.run("#{parser} repeated references") do
           expect_bounded_entity(parser, '<!ENTITY label "example">', "&label;" * 32)
@@ -181,7 +201,8 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
   end
 
   def expect_bounded_entity(parser, declarations, references, marker = nil)
-    xml = %(<!DOCTYPE svg [#{declarations}]><svg><title>before#{references}after</title></svg>)
+    doctype = %(<!DOCTYPE svg [#{declarations}]>) if declarations
+    xml = %(#{doctype}<svg><title>before#{references}after</title></svg>)
     text = +""
     diagnostics = []
     if parser == SvgConform::SaxDocument
@@ -208,7 +229,8 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     rescue SvgConform::ParseError, SvgConform::ValidationError => e
       diagnostics << e.message
     end
-    expect(text.bytesize).to be <= 4096
+    expect(text.bytesize).to be <= 4096,
+                             "entity output exceeded 4096 bytes with #{text.bytesize} bytes"
     expect([text, *diagnostics].join).not_to include(marker) if marker
   end
 
