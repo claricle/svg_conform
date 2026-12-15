@@ -25,9 +25,23 @@ module SvgConform
       DTD_PATH = File.join(DATA_DIR, "svg11-flat-20110816.dtd")
       MANIFEST_PATH = File.join(DATA_DIR, "manifest.yml")
       EXTERNAL_ENTITY = /<!ENTITY\s+(?:%\s+)?[^\s>]+\s+(?:SYSTEM|PUBLIC)\b/m
+      # Consume comments, processing instructions and quoted literals whole,
+      # so their contents cannot act as subset delimiters or declarations.
+      # An unterminated token consumes the rest of the input once. Leave
+      # syntax errors to the parser instead of retrying at every opener.
+      DTD_LITERAL = /<!--.*?(?:-->|\z)|<\?.*?(?:\?>|\z)|"[^"]*(?:"|\z)|'[^']*(?:'|\z)/m
+      DOCTYPE_TOKEN = /#{DTD_LITERAL}|<!DOCTYPE\b|\[|\]\s*>|>/
+      GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%<>"']+\s+)(?:"([^"]*)"|'([^']*)')(\s*>)/
+      ENTITY_LITERAL_TOKEN = /#{GENERAL_ENTITY_DECL}|#{DTD_LITERAL}/
+      CHAR_REF = /&#(?:x(\h+)|(\d+));/
+      # Replacement text tokens: a character reference, a general entity
+      # reference (kept), markup, a lone "&", or the literal delimiter.
+      REPLACEMENT_TOKEN = /&#(?:x(\h+)|(\d+));|&[A-Za-z_:][A-Za-z0-9._:-]*;|[<&"]/
+      LITERAL_ESCAPES = { "&" => "&amp;", "<" => "&lt;", '"' => "&quot;" }.freeze
 
       PUBLIC_DOCTYPE_RE = /<!DOCTYPE[^>]*>/
       XML_DECL_VERSION = /\A\s*<\?xml[^?]*\bversion\s*=\s*["']([^"']+)["']/
+      XML_DECL_ENCODING = /\A(<\?xml(?=\s)[^?]*?\sencoding\s*=\s*)["']([A-Za-z][\w.-]*)["']/
       ELEMENT_DECL = /<!ELEMENT\s+([A-Za-z_:][A-Za-z0-9._:-]*)/
       ATTLIST_DECL = /<!ATTLIST\s+([A-Za-z_:][A-Za-z0-9._:-]*)(.*?)>/m
       ATTR_DECL = /([A-Za-z_:][A-Za-z0-9._:-]*)\s+(?:CDATA|ID|IDREF|IDREFS|ENTITY|ENTITIES|NMTOKEN|NMTOKENS|NOTATION|\()/m
@@ -48,6 +62,10 @@ module SvgConform
 
       def validate(source)
         source = source.to_s
+        if source.include?("<!ENTITY")
+          source = utf8_entity_source(source)
+          return failure(:malformed_xml, "invalid XML encoding") unless source
+        end
         return failure(:external_entity, "external entities are not permitted") if external_entity?(source)
 
         parsed = parse_expanded(source)
@@ -174,12 +192,128 @@ module SvgConform
         source.match?(EXTERNAL_ENTITY)
       end
 
+      # Leptris treats entity text as UTF-8. Decode the original bytes before
+      # mixing them with UTF-8 characters produced by numeric references.
+      def utf8_entity_source(source)
+        declaration = XML_DECL_ENCODING.match(source.b)
+        encoding = declaration ? declaration[2] : source.encoding
+        encoding = Encoding::UTF_8 if encoding == Encoding::BINARY
+        decoded = source.encode(Encoding::UTF_8, encoding)
+        return unless decoded.valid_encoding?
+
+        declaration ? decoded.sub(XML_DECL_ENCODING, '\1"UTF-8"') : decoded
+      rescue EncodingError
+        nil
+      end
+
       # Entities are expanded (Appendix G.2) only after the source is known
       # to declare no external entity, so expansion cannot read a file.
       def parse_expanded(source)
-        Moxml.parse(source)
+        return Moxml.parse(source) unless source.include?("<!ENTITY")
+
+        # Leptris inserts replacement text as character data and leaves
+        # character references in entity literals unresolved. Resolve those
+        # references up front (XML 1.0 4.5); a value that still holds markup
+        # keeps the unexpanded Moxml parse rather than become escaped text.
+        literal_source = resolve_entity_literals(source)
+        return literal_source if literal_source.is_a?(Result)
+        return Moxml.parse(source) unless literal_source
+
+        # Moxml preprocesses named references before the DTD reaches Leptris.
+        # Parse the declarations with native limits and no recovery, then
+        # wrap the expanded tree for the Appendix G.2 transform.
+        document = Leptris::XML.parse(literal_source, strict: true, recover: false)
+        Moxml::Node.wrap(document, Moxml.new(:leptris))
+      rescue Leptris::XML::ParseError => e
+        failure(:malformed_xml, e.message)
       rescue Moxml::ParseError => e
         failure(:malformed_xml, e.message, e.line)
+      end
+
+      # Rewrites each internal general entity literal so Leptris, which
+      # inserts replacement text as character data, yields the XML 1.0
+      # result: character references in the literal resolve first (4.5),
+      # then the replacement text's own character references resolve as
+      # character data, re-encoded with predefined entities that Leptris
+      # expands. General references stay for Leptris to expand under its
+      # limits. Returns the rewritten source, nil when a replacement text
+      # holds markup, or a failure for an illegal character reference.
+      # Linear in the subset; no reference is expanded here.
+      def resolve_entity_literals(source)
+        subset = internal_subset_range(source)
+        return source unless subset
+
+        markup = false
+        resolved = source[subset].gsub(ENTITY_LITERAL_TOKEN) do |token|
+          head, double_quoted, single_quoted, tail = Regexp.last_match.captures
+          next token unless head
+
+          value = double_quoted || single_quoted
+          replacement = value.gsub(CHAR_REF) do |ref|
+            char = char_ref(Regexp.last_match)
+            return illegal_char_ref(ref) unless char
+
+            char
+          end
+          literal = replacement.gsub(REPLACEMENT_TOKEN) do |token|
+            match = Regexp.last_match
+            if match[1] || match[2]
+              char = char_ref(match)
+              return illegal_char_ref(token) unless char
+
+              LITERAL_ESCAPES.fetch(char, char)
+            elsif token == "<"
+              markup = true
+              token
+            else
+              LITERAL_ESCAPES.fetch(token, token)
+            end
+          end
+          %(#{head}"#{literal}"#{tail})
+        end
+        return nil if markup
+
+        source[0...subset.begin] + resolved + source[subset.end..]
+      end
+
+      def internal_subset_range(source)
+        in_doctype = false
+        start = nil
+        source.scan(DOCTYPE_TOKEN) do |token|
+          match = Regexp.last_match
+          if token == "<!DOCTYPE"
+            in_doctype = true
+          elsif in_doctype
+            if token == "["
+              start ||= match.end(0)
+            elsif token.start_with?("]")
+              return start...match.begin(0) if start
+            elsif token == ">" && !start
+              return nil
+            end
+          end
+        end
+        nil
+      end
+
+      # nil for a code point XML 1.0 does not allow as a Char.
+      def char_ref(match)
+        # U+10FFFF needs at most six hex or seven decimal digits. Strip
+        # leading zeroes in linear time before bounding integer conversion;
+        # converting an arbitrary decimal run builds a costly big integer.
+        digits = (match[1] || match[2]).sub(/\A0+/, "")
+        return if digits.length > (match[1] ? 6 : 7)
+
+        code = digits.to_i(match[1] ? 16 : 10)
+        valid = [0x9, 0xA, 0xD].include?(code) || (0x20..0xD7FF).cover?(code) ||
+          (0xE000..0xFFFD).cover?(code) || (0x10000..0x10FFFF).cover?(code)
+        [code].pack("U") if valid
+      end
+
+      def illegal_char_ref(reference)
+        sample = reference.byteslice(0, 64)
+        sample += "..." if reference.bytesize > 64
+        failure(:malformed_xml, "illegal character reference #{sample} in an entity value")
       end
 
       def write_element(node, out, root: false)

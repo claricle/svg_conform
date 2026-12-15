@@ -117,6 +117,149 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(conformance.validate(source).issues).to be_empty
     end
 
+    it "decodes a binary Latin-1 entity value using the XML declaration" do
+      source = <<~XML.b.freeze
+        <?xml version="1.0" encoding="ISO-8859-1"?>
+        <!DOCTYPE svg [<!ENTITY a "caf\xE9">]>
+        <svg #{ns}><title>&a;</title></svg>
+      XML
+
+      result = conformance.validate(source)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include('encoding="UTF-8"', "<title>café</title>")
+      expect(source.encoding).to eq(Encoding::BINARY)
+    end
+
+    it "combines Latin-1 bytes with a character reference outside Latin-1" do
+      source = <<~XML.b
+        <?xml version='1.0' encoding = 'ISO-8859-1'?>
+        <!DOCTYPE svg [<!ENTITY a "caf\xE9 &#x20AC;">]>
+        <svg #{ns}><title>&a;</title></svg>
+      XML
+
+      result = conformance.validate(source)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include("<title>café €</title>")
+    end
+
+    ["UTF-8", "unknown-charset"].each do |encoding|
+      it "reports undecodable binary entity text declared as #{encoding} as malformed XML" do
+        source = <<~XML.b
+          <?xml version="1.0" encoding="#{encoding}"?>
+          <!DOCTYPE svg [<!ENTITY a "caf\xE9">]>
+          <svg #{ns}><title>&a;</title></svg>
+        XML
+
+        result = conformance.validate(source)
+
+        expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+        expect(result.transformed).to be_nil
+      end
+    end
+
+    stages = { "literal" => "&#", "replacement text" => "&#38;#" }
+    { "decimal" => "", "hexadecimal" => "x" }.each do |base, prefix|
+      stages.each do |stage, opener|
+        context "with a long #{base} character reference in #{stage}" do
+          let(:source) do
+            reference = "#{opener}#{prefix}#{'9' * 256};"
+            %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+          end
+
+          it "rejects it without converting an unbounded digit string to an integer" do
+            # Observe conversion sizes, not elapsed time: even this small input
+            # catches the arbitrary-precision conversion behind the slowdown.
+            conversions = []
+            trace = TracePoint.new(:c_call) do |event|
+              if event.method_id == :to_i && event.self.is_a?(String)
+                conversions << event.self.bytesize
+              end
+            end
+            result = trace.enable { conformance.validate(source.freeze) }
+
+            expect(conversions).to all(be <= 7)
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.transformed).to be_nil
+          end
+
+          it "bounds the malformed XML diagnostic" do
+            result = conformance.validate(source.freeze)
+
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.issues.first.message).to include("illegal character reference")
+            expect(result.issues.first.message.bytesize).to be <= 128
+          end
+
+          it "preserves valid references with many leading zeroes" do
+            digits = prefix.empty? ? "169" : "a9"
+            reference = "#{opener}#{prefix}#{'0' * 256}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml.freeze)
+
+            expect(result.issues).to be_empty
+            expect(result.transformed).to include("<title>©</title>")
+          end
+
+          it "preserves the largest XML code point" do
+            digits = prefix.empty? ? "1114111" : "10ffff"
+            reference = "#{opener}#{prefix}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml)
+
+            expect(result.issues).to be_empty
+            expect(result.transformed).to include("<title>\u{10FFFF}</title>")
+          end
+
+          it "rejects a code point above the XML range with the same digit count" do
+            digits = prefix.empty? ? "1114112" : "110000"
+            reference = "#{opener}#{prefix}#{digits};"
+            xml = %(<!DOCTYPE svg [<!ENTITY a "#{reference}">]><svg #{ns}><title>&a;</title></svg>)
+
+            result = conformance.validate(xml)
+
+            expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+            expect(result.transformed).to be_nil
+          end
+        end
+      end
+    end
+
+    {
+      "a double-quoted value" => '<!ENTITY a "x]>y">',
+      "a single-quoted value" => "<!ENTITY a 'x]>y'>",
+      "a comment" => "<!-- see [a]> -->",
+    }.each do |context, declaration|
+      it "preserves entity text after a subset delimiter inside #{context}" do
+        source = %(<!DOCTYPE svg [#{declaration}<!ENTITY c "&#169; 2026">]>) +
+          %(<svg #{ns}><title>&c;</title></svg>)
+
+        result = conformance.validate(source.freeze)
+
+        expect(result.issues).to be_empty
+        expect(result.transformed).to include("<title>© 2026</title>")
+      end
+    end
+
+    {
+      "markup in a comment" => '<!-- <!ENTITY z "<b>"> -->',
+      "an illegal reference in a comment" => '<!-- <!ENTITY z "&#0;"> -->',
+      "markup in a processing instruction" => '<?note <!ENTITY z "<b>"> ?>',
+    }.each do |context, declaration|
+      it "ignores a fake entity declaration containing #{context}" do
+        source = %(<!DOCTYPE svg [#{declaration}<!ENTITY c "&#169;">]>) +
+          %(<svg #{ns}><title>&c;</title></svg>)
+
+        result = conformance.validate(source.freeze)
+
+        expect(result.issues).to be_empty
+        expect(result.transformed).to include("<title>©</title>")
+      end
+    end
+
     it "never modifies the caller's source" do
       source = svg(%(<f:x xmlns:f="urn:f"/><rect width="1" height="1"/>)).freeze
 
@@ -131,6 +274,18 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(copy).not_to include("f2:a")
       expect(copy).to include(%(xmlns:xlink="http://www.w3.org/1999/xlink"))
     end
+  end
+
+  it "rewrites the full subset past a delimiter inside a processing instruction" do
+    # Leptris rejects this PI even with a fully resolved entity literal, so
+    # exercise the lexical boundary independently of that parser limitation.
+    source = <<~SVG
+      <!DOCTYPE svg [<?note see [a]> ?><!ENTITY c "&#169; 2026">]>
+      <svg #{ns}><title>&c;</title></svg>
+    SVG
+
+    expect(conformance.send(:resolve_entity_literals, source.freeze))
+      .to eq(source.sub("&#169;", "©"))
   end
 
   describe "vendored DTD" do
