@@ -156,6 +156,37 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     end
   end
 
+  {
+    "Tom &#38;#38; Jerry" => "<title>Tom &amp; Jerry</title>",
+    "it's &#34;x&#34;" => %(<title>it's "x"</title>),
+    "a &#38;#60; b" => "<title>a &lt; b</title>",
+    "&#38;amp; and &#38;lt;" => "<title>&amp; and &lt;</title>",
+  }.each do |value, expanded|
+    it "keeps the declared value #{value.inspect} in the SVG 1.1 copy" do
+      xml = <<~SVG
+        <!DOCTYPE svg [<!ENTITY a "#{value}">]>
+        <svg version="1.1" xmlns="http://www.w3.org/2000/svg"><title>&a;</title></svg>
+      SVG
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues).to be_empty
+      expect(result.transformed).to include(expanded)
+    end
+  end
+
+  ["&#0;", "&#38;#xD800;"].each do |value|
+    it "reports the illegal character reference #{value} as malformed SVG 1.1 XML" do
+      xml = <<~SVG
+        <!DOCTYPE svg [<!ENTITY a "x#{value}">]>
+        <svg xmlns="http://www.w3.org/2000/svg"><title>&a;</title></svg>
+      SVG
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+      expect(result.transformed).to be_nil
+    end
+  end
+
   it "resolves a quote character reference in an attribute entity" do
     xml = <<~SVG
       <!DOCTYPE svg [<!ENTITY q "&#34;x&#34;">]>

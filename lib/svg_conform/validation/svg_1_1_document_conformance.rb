@@ -28,9 +28,10 @@ module SvgConform
       INTERNAL_SUBSET = /<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/m
       GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%>]+\s+)(["'])(.*?)\2(\s*>)/m
       CHAR_REF = /&#(?:x(\h+)|(\d+));/
-      # After character references resolve, the only "&" left may start a
-      # general entity reference; anything else is not plain text.
-      STRAY_AMPERSAND = /&(?![A-Za-z_:][A-Za-z0-9._:-]*;)/
+      # Replacement text tokens: a character reference, a general entity
+      # reference (kept), markup, a lone "&", or the literal delimiter.
+      REPLACEMENT_TOKEN = /&#(?:x(\h+)|(\d+));|&[A-Za-z_:][A-Za-z0-9._:-]*;|[<&"]/
+      LITERAL_ESCAPES = { "&" => "&amp;", "<" => "&lt;", '"' => "&quot;" }.freeze
 
       PUBLIC_DOCTYPE_RE = /<!DOCTYPE[^>]*>/
       XML_DECL_VERSION = /\A\s*<\?xml[^?]*\bversion\s*=\s*["']([^"']+)["']/
@@ -190,6 +191,7 @@ module SvgConform
         # references up front (XML 1.0 4.5); a value that still holds markup
         # keeps the unexpanded Moxml parse rather than become escaped text.
         literal_source = resolve_entity_literals(source)
+        return literal_source if literal_source.is_a?(Result)
         return Moxml.parse(source) unless literal_source
 
         # Moxml preprocesses named references before the DTD reaches Leptris.
@@ -203,27 +205,41 @@ module SvgConform
         failure(:malformed_xml, e.message, e.line)
       end
 
-      # Returns the source with character references resolved inside each
-      # internal general entity literal, or nil when a replacement text
-      # holds markup (or both quote kinds) that Leptris cannot insert as
-      # parsed content. Linear in the subset; no reference is expanded.
+      # Rewrites each internal general entity literal so Leptris, which
+      # inserts replacement text as character data, yields the XML 1.0
+      # result: character references in the literal resolve first (4.5),
+      # then the replacement text's own character references resolve as
+      # character data, re-encoded with predefined entities that Leptris
+      # expands. General references stay for Leptris to expand under its
+      # limits. Returns the rewritten source, nil when a replacement text
+      # holds markup, or a failure for an illegal character reference.
+      # Linear in the subset; no reference is expanded here.
       def resolve_entity_literals(source)
         subset = source.match(INTERNAL_SUBSET)
         return source unless subset
 
-        plain = true
+        illegal = markup = false
         resolved = subset[1].gsub(GENERAL_ENTITY_DECL) do
           head, value, tail = Regexp.last_match.values_at(1, 3, 4)
-          text = value.gsub(CHAR_REF) do |ref|
-            char = char_ref(Regexp.last_match)
-            plain = false unless char
-            char || ref
+          replacement = value.gsub(CHAR_REF) do |ref|
+            char_ref(Regexp.last_match) || (illegal = ref)
           end
-          quote = text.include?('"') ? "'" : '"'
-          plain = false if text.include?("<") || text.match?(STRAY_AMPERSAND) || text.include?(quote)
-          "#{head}#{quote}#{text}#{quote}#{tail}"
+          literal = replacement.gsub(REPLACEMENT_TOKEN) do |token|
+            match = Regexp.last_match
+            if match[1] || match[2]
+              char = char_ref(match) || (illegal = token)
+              LITERAL_ESCAPES.fetch(char, char)
+            elsif token == "<"
+              markup = true
+              token
+            else
+              LITERAL_ESCAPES.fetch(token, token)
+            end
+          end
+          %(#{head}"#{literal}"#{tail})
         end
-        return nil unless plain
+        return failure(:malformed_xml, "illegal character reference #{illegal} in an entity value") if illegal
+        return nil if markup
 
         source[0...subset.begin(1)] + resolved + source[subset.end(1)..]
       end
