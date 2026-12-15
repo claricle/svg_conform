@@ -25,8 +25,11 @@ module SvgConform
       DTD_PATH = File.join(DATA_DIR, "svg11-flat-20110816.dtd")
       MANIFEST_PATH = File.join(DATA_DIR, "manifest.yml")
       EXTERNAL_ENTITY = /<!ENTITY\s+(?:%\s+)?[^\s>]+\s+(?:SYSTEM|PUBLIC)\b/m
-      INTERNAL_SUBSET = /<!DOCTYPE[^\[>]*\[(.*?)\]\s*>/m
+      # Consume comments, processing instructions and quoted literals whole,
+      # so their contents cannot act as subset delimiters or declarations.
+      DOCTYPE_TOKEN = /<!--.*?-->|<\?.*?\?>|"[^"]*"|'[^']*'|<!DOCTYPE\b|\[|\]\s*>|>/m
       GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%>]+\s+)(["'])(.*?)\2(\s*>)/m
+      ENTITY_LITERAL_TOKEN = /<!--.*?-->|<\?.*?\?>|#{GENERAL_ENTITY_DECL}|"[^"]*"|'[^']*'/m
       CHAR_REF = /&#(?:x(\h+)|(\d+));/
       # Replacement text tokens: a character reference, a general entity
       # reference (kept), markup, a lone "&", or the literal delimiter.
@@ -215,12 +218,14 @@ module SvgConform
       # holds markup, or a failure for an illegal character reference.
       # Linear in the subset; no reference is expanded here.
       def resolve_entity_literals(source)
-        subset = source.match(INTERNAL_SUBSET)
+        subset = internal_subset_range(source)
         return source unless subset
 
         illegal = markup = false
-        resolved = subset[1].gsub(GENERAL_ENTITY_DECL) do
+        resolved = source[subset].gsub(ENTITY_LITERAL_TOKEN) do |token|
           head, value, tail = Regexp.last_match.values_at(1, 3, 4)
+          next token unless head
+
           replacement = value.gsub(CHAR_REF) do |ref|
             char_ref(Regexp.last_match) || (illegal = ref)
           end
@@ -241,7 +246,27 @@ module SvgConform
         return failure(:malformed_xml, "illegal character reference #{illegal} in an entity value") if illegal
         return nil if markup
 
-        source[0...subset.begin(1)] + resolved + source[subset.end(1)..]
+        source[0...subset.begin] + resolved + source[subset.end..]
+      end
+
+      def internal_subset_range(source)
+        in_doctype = false
+        start = nil
+        source.scan(DOCTYPE_TOKEN) do |token|
+          match = Regexp.last_match
+          if token == "<!DOCTYPE"
+            in_doctype = true
+          elsif in_doctype
+            if token == "["
+              start ||= match.end(0)
+            elsif token.start_with?("]")
+              return start...match.begin(0) if start
+            elsif token == ">" && !start
+              return nil
+            end
+          end
+        end
+        nil
       end
 
       # nil for a code point XML 1.0 does not allow as a Char.

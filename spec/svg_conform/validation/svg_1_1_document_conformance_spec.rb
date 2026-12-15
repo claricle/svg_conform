@@ -117,6 +117,38 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(conformance.validate(source).issues).to be_empty
     end
 
+    {
+      "a double-quoted value" => '<!ENTITY a "x]>y">',
+      "a single-quoted value" => "<!ENTITY a 'x]>y'>",
+      "a comment" => "<!-- see [a]> -->",
+    }.each do |context, declaration|
+      it "preserves entity text after a subset delimiter inside #{context}" do
+        source = %(<!DOCTYPE svg [#{declaration}<!ENTITY c "&#169; 2026">]>) +
+          %(<svg #{ns}><title>&c;</title></svg>)
+
+        result = conformance.validate(source.freeze)
+
+        expect(result.issues).to be_empty
+        expect(result.transformed).to include("<title>© 2026</title>")
+      end
+    end
+
+    {
+      "markup in a comment" => '<!-- <!ENTITY z "<b>"> -->',
+      "an illegal reference in a comment" => '<!-- <!ENTITY z "&#0;"> -->',
+      "markup in a processing instruction" => '<?note <!ENTITY z "<b>"> ?>',
+    }.each do |context, declaration|
+      it "ignores a fake entity declaration containing #{context}" do
+        source = %(<!DOCTYPE svg [#{declaration}<!ENTITY c "&#169;">]>) +
+          %(<svg #{ns}><title>&c;</title></svg>)
+
+        result = conformance.validate(source.freeze)
+
+        expect(result.issues).to be_empty
+        expect(result.transformed).to include("<title>©</title>")
+      end
+    end
+
     it "never modifies the caller's source" do
       source = svg(%(<f:x xmlns:f="urn:f"/><rect width="1" height="1"/>)).freeze
 
@@ -131,6 +163,18 @@ RSpec.describe SvgConform::Validation::Svg11DocumentConformance do # rubocop:dis
       expect(copy).not_to include("f2:a")
       expect(copy).to include(%(xmlns:xlink="http://www.w3.org/1999/xlink"))
     end
+  end
+
+  it "rewrites the full subset past a delimiter inside a processing instruction" do
+    # Leptris rejects this PI even with a fully resolved entity literal, so
+    # exercise the lexical boundary independently of that parser limitation.
+    source = <<~SVG
+      <!DOCTYPE svg [<?note see [a]> ?><!ENTITY c "&#169; 2026">]>
+      <svg #{ns}><title>&c;</title></svg>
+    SVG
+
+    expect(conformance.send(:resolve_entity_literals, source.freeze))
+      .to eq(source.sub("&#169;", "©"))
   end
 
   describe "vendored DTD" do
