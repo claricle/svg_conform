@@ -94,6 +94,37 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     end
   end
 
+  it "expands the Illustrator namespace in the SVG 1.1 copy" do
+    xml = <<~SVG
+      <!DOCTYPE svg [<!ENTITY ns_svg "http://www.w3.org/2000/svg">]>
+      <svg xmlns="&ns_svg;"><title>&ns_svg;</title></svg>
+    SVG
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+    expect(result.issues).to be_empty
+    expect(result.transformed).to include('<svg xmlns="http://www.w3.org/2000/svg"',
+                                          "<title>http://www.w3.org/2000/svg</title>")
+  end
+
+  it "reports the native entity depth limit as malformed SVG 1.1 XML" do
+    SvgFuzz::Worker.run("SVG 1.1 entity depth") do
+      xml = <<~SVG
+        <!DOCTYPE svg [#{nested_declarations}]>
+        <svg xmlns="http://www.w3.org/2000/svg"><title>&label64;</title></svg>
+      SVG
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+      expect(result.issues.first.message).to match(/limit|depth/i)
+      expect(result.transformed).to be_nil
+    end
+  end
+
+  def nested_declarations
+    declarations = (1..64).map { |i| %(<!ENTITY label#{i} "&label#{i - 1};">) }
+    %(<!ENTITY label0 "example">#{declarations.join})
+  end
+
   it "reports a truncated internal entity declaration through the SVG 1.1 parser" do
     SvgFuzz::Worker.run("SVG 1.1 truncated declaration") do
       xml = '<!DOCTYPE svg [<!ENTITY label "unfinished'
@@ -105,6 +136,21 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
   end
 
   identifiers = ["SYSTEM", 'PUBLIC "test"']
+  identifiers.each do |identifier|
+    it "rejects #{identifier} before SVG 1.1 entity expansion" do
+      xml = <<~SVG
+        <!DOCTYPE svg [<!ENTITY label #{identifier} "urn:example:label">]>
+        <svg xmlns="http://www.w3.org/2000/svg"><title>&label;</title></svg>
+      SVG
+      expect(Leptris::XML).not_to receive(:parse)
+      expect(Moxml).not_to receive(:parse)
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues.map(&:kind)).to eq([:external_entity])
+      expect(result.transformed).to be_nil
+    end
+  end
+
   attributes = %w[d href style]
   [described_class, SvgConform::SaxDocument].each do |parser|
     context "with #{parser}" do
@@ -178,8 +224,7 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
 
       it "bounds a chain of internal references" do
         SvgFuzz::Worker.run("#{parser} nested references") do
-          declarations = (1..64).map { |i| %(<!ENTITY label#{i} "&label#{i - 1};">) }
-          expect_bounded_entity(parser, %(<!ENTITY label0 "example">#{declarations.join}), "&label64;")
+          expect_bounded_entity(parser, nested_declarations, "&label64;")
         end
       end
 

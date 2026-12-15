@@ -177,7 +177,15 @@ module SvgConform
       # Entities are expanded (Appendix G.2) only after the source is known
       # to declare no external entity, so expansion cannot read a file.
       def parse_expanded(source)
-        Moxml.parse(source)
+        return Moxml.parse(source) unless source.include?("<!ENTITY")
+
+        # Moxml preprocesses named references before the DTD reaches Leptris.
+        # Parse the original declarations with native limits and no recovery,
+        # then wrap the expanded tree for the Appendix G.2 transform.
+        document = Leptris::XML.parse(source, strict: true, recover: false)
+        Moxml::Node.wrap(document, Moxml.new(:leptris))
+      rescue Leptris::XML::ParseError => e
+        failure(:malformed_xml, e.message)
       rescue Moxml::ParseError => e
         failure(:malformed_xml, e.message, e.line)
       end
