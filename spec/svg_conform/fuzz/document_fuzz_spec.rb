@@ -78,9 +78,9 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
             <!DOCTYPE svg [<!ENTITY ok "v">#{opener * count}]>
             <svg version="1.1" xmlns="http://www.w3.org/2000/svg"><title>&ok;</title></svg>
           SVG
-          start = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+          start = SvgFuzz::ResourceUsage.cpu_seconds
           result = validator.validate(xml, profile: :svg_1_1_full_static)
-          elapsed = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+          elapsed = SvgFuzz::ResourceUsage.cpu_seconds - start
           expect(result.errors.map(&:requirement_id)).to include("parse_error")
           elapsed
         end
@@ -411,7 +411,7 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
 
       attributes.each do |attribute|
         it "validates an 8 MiB #{attribute} within a linear time budget" do
-          # Tokenizing 8 MiB of CSS peaks around 520 MiB across both sizes.
+          # Keep the original CSS budget across both input sizes.
           limit = attribute == "style" ? 640 * 1024 * 1024 : SvgFuzz::Worker::MEMORY_LIMIT
           SvgFuzz::Worker.run("#{parser} #{attribute}", memory_limit: limit) do
             small = validate_attribute(parser, attribute, 1024 * 1024)
@@ -479,7 +479,7 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     xml = SvgFuzz.large_attribute(attribute, size)
     validator = SvgConform::Validator.new
     profile = reference_profile
-    start = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+    start = SvgFuzz::ResourceUsage.cpu_seconds
     begin
       result = if parser == described_class
                  validator.validate_document(described_class.from_content(xml), profile: profile, fix: true)
@@ -487,9 +487,9 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
                  validator.validate(xml, profile: profile)
                end
     rescue SvgConform::ParseError, SvgConform::ValidationError
-      return Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+      return SvgFuzz::ResourceUsage.cpu_seconds - start
     end
-    elapsed = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+    elapsed = SvgFuzz::ResourceUsage.cpu_seconds - start
     expect(result).to be_a(SvgConform::ValidationResult)
     if parser == described_class
       expect(result.document.root.children.first.attribute(attribute).value.bytesize).to eq(size)

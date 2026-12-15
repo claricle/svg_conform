@@ -44,7 +44,6 @@ module SvgConform
 
       IDENT = /#{IDENT_SRC}/o
       PATTERNS = [
-        [:s, /[ \t\r\n\f]+/],
         [:comment, %r{/\*[^*]*\*+(?:[^/*][^*]*\*+)*/}],
         [:cdo, /<!--/],
         [:cdc, /-->/],
@@ -106,6 +105,12 @@ module SvgConform
       end
 
       def next_token(scanner)
+        # A greedy repeat builds a regexp backtracking stack for the whole
+        # run. Search for its end instead, keeping one whitespace token.
+        if scanner.match?(/[ \t\r\n\f]/)
+          return [:s, scanner.scan_until(/(?=[^ \t\r\n\f]|\z)/)]
+        end
+
         PATTERNS.each do |type, regex|
           value = scanner.scan(regex)
           return [type, value] if value

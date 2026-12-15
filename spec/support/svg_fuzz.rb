@@ -33,20 +33,47 @@ module SvgFuzz
     %(<svg xmlns="http://www.w3.org/2000/svg"><#{element} #{attribute}="#{value}"/></svg>)
   end
 
-  # getrusage includes native parser allocations, unlike ObjectSpace or GC.stat.
-  # Linux and macOS use two timevals followed by fourteen longs for struct rusage.
+  # Both counters include native parser allocations, unlike GC.stat.
   module ResourceUsage
     extend FFI::Library
 
-    ffi_lib FFI::Library::LIBC
-    attach_function :getrusage, %i[int pointer], :int
+    def self.cpu_seconds
+      if defined?(Process::CLOCK_PROCESS_CPUTIME_ID)
+        return Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+      end
 
-    def self.peak_bytes
-      buffer = FFI::MemoryPointer.new(:long, 18)
-      raise "getrusage failed" unless getrusage(0, buffer).zero?
+      times = Process.times
+      times.utime + times.stime
+    end
 
-      peak = buffer.get_long(4 * FFI.type_size(:long))
-      RUBY_PLATFORM.include?("darwin") ? peak : peak * 1024
+    if Gem.win_platform?
+      ffi_lib "kernel32"
+      attach_function :GetCurrentProcess, [], :pointer
+      attach_function :K32GetProcessMemoryInfo, %i[pointer pointer uint32], :int
+
+      def self.peak_bytes
+        # PROCESS_MEMORY_COUNTERS starts with two DWORDs, then eight SIZE_Ts.
+        size = 8 + (8 * FFI.type_size(:size_t))
+        buffer = FFI::MemoryPointer.new(:char, size)
+        buffer.put_uint32(0, size)
+        if K32GetProcessMemoryInfo(GetCurrentProcess(), buffer, size).zero?
+          raise "K32GetProcessMemoryInfo failed"
+        end
+
+        buffer.get(:size_t, 8) # PeakWorkingSetSize
+      end
+    else
+      ffi_lib FFI::Library::LIBC
+      attach_function :getrusage, %i[int pointer], :int
+
+      def self.peak_bytes
+        # Two timevals followed by fourteen longs on Linux and macOS.
+        buffer = FFI::MemoryPointer.new(:long, 18)
+        raise "getrusage failed" unless getrusage(0, buffer).zero?
+
+        peak = buffer.get_long(4 * FFI.type_size(:long))
+        RUBY_PLATFORM.include?("darwin") ? peak : peak * 1024
+      end
     end
   end
 
@@ -60,25 +87,52 @@ module SvgFuzz
     ADDRESS_SPACE_LIMIT = 1024 * 1024 * 1024
     TIME_LIMIT = 10
 
-    def self.run(context, memory_limit: MEMORY_LIMIT)
-      reader, writer = IO.pipe
-      pid = fork do
+    def self.report(writer)
+      result = begin
+        yield
+        { peak_bytes: ResourceUsage.peak_bytes }
+      rescue Exception => e # rubocop:disable Lint/RescueException
+        # Transport failures, including fatal Ruby errors, to the parent.
+        { error: "#{e.class}: #{e.message}", backtrace: e.backtrace }
+      end
+      writer.write(JSON.generate(result))
+      writer.close
+      exit! 0
+    end
+
+    # Windows cannot fork a block. Replay the example in a fresh interpreter,
+    # selecting the requested case when a seeded example runs several workers.
+    def self.spawn_example(context, writer)
+      Process.spawn(RbConfig.ruby, "-Ilib", "-Ispec", "-rrspec/core", "-rsupport/svg_fuzz",
+                    "-e", "SvgFuzz::Worker.replay(*ARGV)", RSpec.current_example.id, context, out: writer)
+    end
+
+    def self.replay(example_id, context)
+      @target = context
+      RSpec::Core::Runner.run([example_id], $stderr, File.open(File::NULL, "w"))
+      abort "Worker did not reach #{context}"
+    end
+
+    def self.start_worker(context, reader, writer, &block)
+      return spawn_example(context, writer) unless Process.respond_to?(:fork)
+
+      Process.fork do
         reader.close
         Process.setrlimit(:CORE, 0)
-        if RUBY_PLATFORM.include?("linux")
-          Process.setrlimit(:AS, ADDRESS_SPACE_LIMIT)
-        end
-        report = begin
-          yield
-          { peak_bytes: ResourceUsage.peak_bytes }
-        rescue Exception => e # rubocop:disable Lint/RescueException
-          # Transport failures, including fatal Ruby errors, to the parent.
-          { error: "#{e.class}: #{e.message}", backtrace: e.backtrace }
-        end
-        writer.write(JSON.generate(report))
-        writer.close
-        exit! 0
+        Process.setrlimit(:AS, ADDRESS_SPACE_LIMIT) if RUBY_PLATFORM.include?("linux")
+        report(writer, &block)
       end
+    end
+
+    def self.run(context, memory_limit: MEMORY_LIMIT, &block)
+      if @target
+        return unless @target == context
+
+        report($stdout, &block)
+      end
+
+      reader, writer = IO.pipe
+      pid = start_worker(context, reader, writer, &block)
       writer.close
       output, status = Timeout.timeout(TIME_LIMIT) do
         [reader.read, Process.waitpid2(pid).last]
