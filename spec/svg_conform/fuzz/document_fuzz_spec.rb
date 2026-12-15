@@ -94,6 +94,30 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     end
   end
 
+  it "rejects mutually recursive internal entities in SVG 1.1" do
+    SvgFuzz::Worker.run("SVG 1.1 recursive entities") do
+      xml = <<~SVG
+        <!DOCTYPE svg [<!ENTITY a "&b;"><!ENTITY b "&a;">]>
+        <svg xmlns="http://www.w3.org/2000/svg"><title>&a;</title></svg>
+      SVG
+      result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+      expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+      expect(result.transformed).to be_nil
+    end
+  end
+
+  it "validates internal entity markup as an SVG 1.1 element" do
+    xml = <<~SVG
+      <!DOCTYPE svg [<!ENTITY a "<g id='q'/>">]>
+      <svg xmlns="http://www.w3.org/2000/svg">&a;</svg>
+    SVG
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+    expect(result.transformed).to include('<g id="q"/>')
+    expect(result.issues).to be_empty
+  end
+
   it "expands the Illustrator namespace in the SVG 1.1 copy" do
     xml = <<~SVG
       <!DOCTYPE svg [<!ENTITY ns_svg "http://www.w3.org/2000/svg">]>
