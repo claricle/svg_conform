@@ -22,6 +22,7 @@ SvgConform::AdapterConfiguration.configure
 require_relative "svg_conform/profile"
 require_relative "svg_conform/profiles"
 require_relative "svg_conform/document"
+require_relative "svg_conform/font_inventory"
 require_relative "svg_conform/sax_document"
 require_relative "svg_conform/element_proxy"
 require_relative "svg_conform/errors/validation_issue"
