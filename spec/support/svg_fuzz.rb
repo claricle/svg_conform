@@ -10,6 +10,17 @@ module SvgFuzz
   FIXTURES = Dir[File.expand_path("../fixtures/profiles/*/valid/*.svg", __dir__)].freeze
   Case = Struct.new(:content, :fixture, :mutation, :index, keyword_init: true)
 
+  def self.large_attribute(attribute, size)
+    element, value = case attribute
+                     when "d" then ["path", "M0 0".ljust(size)]
+                     when "href" then ["image", "data:text/plain,".ljust(size, "a")]
+                     when "style"
+                       url = "url(https://example.test)"
+                       ["rect", "fill:".ljust(size - url.bytesize) + url]
+                     end
+    %(<svg xmlns="http://www.w3.org/2000/svg"><#{element} #{attribute}="#{value}"/></svg>)
+  end
+
   # getrusage includes native parser allocations, unlike ObjectSpace or GC.stat.
   # Linux and macOS use two timevals followed by fourteen longs for struct rusage.
   module ResourceUsage
@@ -37,7 +48,7 @@ module SvgFuzz
     ADDRESS_SPACE_LIMIT = 1024 * 1024 * 1024
     TIME_LIMIT = 10
 
-    def self.run(context)
+    def self.run(context, memory_limit: MEMORY_LIMIT)
       reader, writer = IO.pipe
       pid = fork do
         reader.close
@@ -67,8 +78,8 @@ module SvgFuzz
       if report["error"]
         raise WorkerError, "#{context}: #{report['error']}", report["backtrace"]
       end
-      if report.fetch("peak_bytes") > MEMORY_LIMIT
-        raise WorkerError, "#{context}: peak RSS #{report['peak_bytes']} exceeds #{MEMORY_LIMIT} bytes"
+      if report.fetch("peak_bytes") > memory_limit
+        raise WorkerError, "#{context}: peak RSS #{report['peak_bytes']} exceeds #{memory_limit} bytes"
       end
 
       report

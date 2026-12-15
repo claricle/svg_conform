@@ -1,9 +1,14 @@
 # frozen_string_literal: true
 
 require "spec_helper"
+require "tempfile"
 
 RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathFormat
   let(:seed) { Integer(ENV.fetch("FUZZ_SEED", "16129"), 10) }
+  let(:reference_profile) do
+    requirement = SvgConform::Requirements::ExternalReferencesRequirement.new(id: "external")
+    SvgConform::Profile.new(name: "references", requirements: [requirement])
+  end
   let(:iterations) do
     count = Integer(ENV.fetch("FUZZ_ITERATIONS", "16"), 10)
     raise ArgumentError, "FUZZ_ITERATIONS must be positive" unless count.positive?
@@ -63,6 +68,16 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
     end
   end
 
+  it "reports an entity expansion limit error as malformed SVG 1.1 XML" do
+    allow(Moxml).to receive(:parse).and_raise(Moxml::ParseError.new("entity amplification limit"))
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate("<svg/>")
+
+    expect(result.issues.map(&:kind)).to eq([:malformed_xml])
+    expect(result.transformed).to be_nil
+  end
+
+  identifiers = ["SYSTEM", 'PUBLIC "test"']
+  attributes = %w[d href style]
   [described_class, SvgConform::SaxDocument].each do |parser|
     context "with #{parser}" do
       it "parses an unmodified fixture under the resource budget" do
@@ -84,7 +99,7 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
           SvgFuzz::Worker.run(context) do
             begin
               result = parse(sample.content, parser)
-            rescue SvgConform::Error
+            rescue SvgConform::ParseError, SvgConform::ValidationError
               next
             end
             if parser == described_class
@@ -97,6 +112,55 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
         end
       end
 
+      it "accepts an internal subset with an Illustrator namespace declaration" do
+        xml = '<!DOCTYPE svg [<!ENTITY ns_svg "http://www.w3.org/2000/svg">]><svg/>'
+        result = parse(xml, parser)
+        if parser == described_class
+          expect(result.root.name).to eq("svg")
+        else
+          expect(result.errors).to be_empty
+        end
+      end
+
+      it "bounds repeated internal references" do
+        SvgFuzz::Worker.run("#{parser} repeated references") do
+          expect_bounded_entity(parser, '<!ENTITY label "example">', "&label;" * 32)
+        end
+      end
+
+      it "bounds a chain of internal references" do
+        SvgFuzz::Worker.run("#{parser} nested references") do
+          declarations = (1..64).map { |i| %(<!ENTITY label#{i} "&label#{i - 1};">) }
+          expect_bounded_entity(parser, %(<!ENTITY label0 "example">#{declarations.join}), "&label64;")
+        end
+      end
+
+      identifiers.each do |identifier|
+        it "keeps local file contents out of #{identifier} entity output" do
+          Tempfile.create("svg-marker") do |file|
+            marker = "svg-marker-#{File.basename(file.path).hash.abs}"
+            file.write(marker)
+            file.flush
+            SvgFuzz::Worker.run("#{parser} #{identifier}") do
+              expect_bounded_entity(parser, %(<!ENTITY label #{identifier} "file://#{file.path}">), "&label;", marker)
+            end
+          end
+        end
+      end
+
+      attributes.each do |attribute|
+        it "validates an 8 MiB #{attribute} within a linear time budget" do
+          # Tokenizing 8 MiB of CSS peaks around 520 MiB across both sizes.
+          limit = attribute == "style" ? 640 * 1024 * 1024 : SvgFuzz::Worker::MEMORY_LIMIT
+          SvgFuzz::Worker.run("#{parser} #{attribute}", memory_limit: limit) do
+            small = validate_attribute(parser, attribute, 1024 * 1024)
+            large = validate_attribute(parser, attribute, 8 * 1024 * 1024)
+            # Allow twice the input growth plus fixed scheduling/GC noise.
+            expect(large).to be <= (16 * small) + 0.1
+          end
+        end
+      end
+
       it "rejects 100,000 nested elements with a typed error and bounded memory" do
         SvgFuzz::Worker.run("#{parser} depth=100000") do
           content = "<svg>#{'<g>' * 100_000}#{'</g>' * 100_000}</svg>"
@@ -104,5 +168,68 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
         end
       end
     end
+  end
+
+  def expect_bounded_entity(parser, declarations, references, marker = nil)
+    xml = %(<!DOCTYPE svg [#{declarations}]><svg><title>before#{references}after</title></svg>)
+    text = +""
+    diagnostics = []
+    if parser == SvgConform::SaxDocument
+      # ValidationResult does not retain SAX character data, even on success.
+      allow(SvgConform::SaxValidationHandler).to receive(:new).and_wrap_original do |build, *args, **kwargs|
+        handler = build.call(*args, **kwargs)
+        allow(handler).to receive(:characters).and_wrap_original do |callback, chunk|
+          text << chunk
+          callback.call(chunk)
+        end
+        handler
+      end
+    end
+    begin
+      result = parse(xml, parser)
+      if parser == described_class
+        text << result.root.text
+        diagnostics << result.to_xml if marker
+      elsif result.errors.any?
+        expect(result.errors.map(&:requirement_id)).to eq(["parse_error"])
+        diagnostics.concat(result.errors.map(&:message))
+      end
+      expect(text).to match(/\Abefore.*after\z/m) if diagnostics.empty? || parser == described_class
+    rescue SvgConform::ParseError, SvgConform::ValidationError => e
+      diagnostics << e.message
+    end
+    expect(text.bytesize).to be <= 4096
+    expect([text, *diagnostics].join).not_to include(marker) if marker
+  end
+
+  def validate_attribute(parser, attribute, size)
+    xml = SvgFuzz.large_attribute(attribute, size)
+    validator = SvgConform::Validator.new
+    profile = reference_profile
+    start = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+    begin
+      result = if parser == described_class
+                 validator.validate_document(described_class.from_content(xml), profile: profile, fix: true)
+               else
+                 validator.validate(xml, profile: profile)
+               end
+    rescue SvgConform::ParseError, SvgConform::ValidationError
+      return Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+    end
+    elapsed = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+    expect(result).to be_a(SvgConform::ValidationResult)
+    if parser == described_class
+      expect(result.document.root.children.first.attribute(attribute).value.bytesize).to eq(size)
+    else
+      expect(result.document).to be_nil
+    end
+    if attribute == "d"
+      expect(result.errors).to be_empty
+    else
+      reason = attribute == "href" ? /unsupported data URL media type/ : /network resource/
+      expect(result.errors.map(&:requirement_id)).to eq(["external"])
+      expect(result.errors.first.message).to match(reason)
+    end
+    elapsed
   end
 end
