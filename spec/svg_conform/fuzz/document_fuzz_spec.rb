@@ -5,6 +5,7 @@ require "tempfile"
 
 RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathFormat
   let(:seed) { Integer(ENV.fetch("FUZZ_SEED", "16129"), 10) }
+  let(:opener_counts) { [4_000, 32_000] }
   let(:reference_profile) do
     requirement = SvgConform::Requirements::ExternalReferencesRequirement.new(id: "external")
     SvgConform::Profile.new(name: "references", requirements: [requirement])
@@ -65,6 +66,27 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
       expect do
         SvgFuzz::Worker.run("time limit") { sleep 10 }
       end.to raise_error(SvgFuzz::WorkerError, /time limit: worker exceeded 0.1 seconds/)
+    end
+  end
+
+  ['<!ENTITY a "', "<!--", "<?"].each do |opener|
+    it "bounds SVG 1.1 validation with repeated unclosed #{opener.inspect} openers" do
+      SvgFuzz::Worker.run("SVG 1.1 repeated #{opener.inspect}") do
+        validator = SvgConform::Validator.new
+        small, large = opener_counts.map do |count|
+          xml = <<~SVG
+            <!DOCTYPE svg [<!ENTITY ok "v">#{opener * count}]>
+            <svg version="1.1" xmlns="http://www.w3.org/2000/svg"><title>&ok;</title></svg>
+          SVG
+          start = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID)
+          result = validator.validate(xml, profile: :svg_1_1_full_static)
+          elapsed = Process.clock_gettime(Process::CLOCK_PROCESS_CPUTIME_ID) - start
+          expect(result.errors.map(&:requirement_id)).to include("parse_error")
+          elapsed
+        end
+
+        expect(large).to be <= (16 * small) + 0.1
+      end
     end
   end
 

@@ -27,9 +27,12 @@ module SvgConform
       EXTERNAL_ENTITY = /<!ENTITY\s+(?:%\s+)?[^\s>]+\s+(?:SYSTEM|PUBLIC)\b/m
       # Consume comments, processing instructions and quoted literals whole,
       # so their contents cannot act as subset delimiters or declarations.
-      DOCTYPE_TOKEN = /<!--.*?-->|<\?.*?\?>|"[^"]*"|'[^']*'|<!DOCTYPE\b|\[|\]\s*>|>/m
-      GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%>]+\s+)(["'])(.*?)\2(\s*>)/m
-      ENTITY_LITERAL_TOKEN = /<!--.*?-->|<\?.*?\?>|#{GENERAL_ENTITY_DECL}|"[^"]*"|'[^']*'/m
+      # An unterminated token consumes the rest of the input once. Leave
+      # syntax errors to the parser instead of retrying at every opener.
+      DTD_LITERAL = /<!--.*?(?:-->|\z)|<\?.*?(?:\?>|\z)|"[^"]*(?:"|\z)|'[^']*(?:'|\z)/m
+      DOCTYPE_TOKEN = /#{DTD_LITERAL}|<!DOCTYPE\b|\[|\]\s*>|>/
+      GENERAL_ENTITY_DECL = /(<!ENTITY\s+[^\s%<>"']+\s+)(?:"([^"]*)"|'([^']*)')(\s*>)/
+      ENTITY_LITERAL_TOKEN = /#{GENERAL_ENTITY_DECL}|#{DTD_LITERAL}/
       CHAR_REF = /&#(?:x(\h+)|(\d+));/
       # Replacement text tokens: a character reference, a general entity
       # reference (kept), markup, a lone "&", or the literal delimiter.
@@ -223,9 +226,10 @@ module SvgConform
 
         illegal = markup = false
         resolved = source[subset].gsub(ENTITY_LITERAL_TOKEN) do |token|
-          head, value, tail = Regexp.last_match.values_at(1, 3, 4)
+          head, double_quoted, single_quoted, tail = Regexp.last_match.captures
           next token unless head
 
+          value = double_quoted || single_quoted
           replacement = value.gsub(CHAR_REF) do |ref|
             char_ref(Regexp.last_match) || (illegal = ref)
           end
