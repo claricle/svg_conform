@@ -70,6 +70,14 @@ module SvgConform
         map "categories", to: :categories
       end
 
+      def coverage
+        super.merge(
+          elements: categories.flat_map(&:elements).uniq,
+          attributes: categories.flat_map(&:attributes).uniq,
+          attribute_patterns: categories.flat_map(&:attribute_patterns).uniq,
+        )
+      end
+
       def needs_deferred_validation?
         true
       end
