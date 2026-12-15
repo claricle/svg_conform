@@ -130,6 +130,21 @@ RSpec.describe SvgConform::Document do # rubocop:disable RSpec/SpecFilePathForma
                                           "<title>http://www.w3.org/2000/svg</title>")
   end
 
+  it "preserves a simulated Leptris amplification diagnostic on the entity path" do
+    xml = <<~SVG
+      <!DOCTYPE svg [<!ENTITY label "example">]>
+      <svg xmlns="http://www.w3.org/2000/svg"><title>&label;</title></svg>
+    SVG
+    message = "entity expansion limit exceeded: amplification of 1000003 byte"
+    expect(Leptris::XML).to receive(:parse).with(xml, strict: true, recover: false)
+      .and_raise(Leptris::XML::ParseError, message)
+
+    result = SvgConform::Validation::Svg11DocumentConformance.new.validate(xml)
+
+    expect(result.issues).to contain_exactly(have_attributes(kind: :malformed_xml, message: message))
+    expect(result.transformed).to be_nil
+  end
+
   it "reports the native entity depth limit as malformed SVG 1.1 XML" do
     SvgFuzz::Worker.run("SVG 1.1 entity depth") do
       xml = <<~SVG
